@@ -7,6 +7,8 @@ Find the papers that two or more universities wrote together, and the researcher
 - **Papers**: every joint paper, authors coloured by university. Click one for full author list and affiliations.
 - **Researchers**: who at each university co-authors most across the divide. "also X" marks people holding both affiliations.
 - **Network**: a force graph of the co-authorship links, clustered by university. Click a person to see their joint papers and their co-authors at the other universities.
+- **Find a supervisor**: pick a university and a topic. Researchers publishing on it there are ranked by how much and how recently they publish, with extra weight for papers they led (last or corresponding author). Each shows their group and department, industry ties (company co-authors and company funders), whether they are still at that university, and any listed email.
+- **Researcher profile**: group, department, industry ties, funders, h-index, latest papers, contact links and a draft introduction email. Save people to a shortlist and copy it into a spreadsheet.
 
 Data comes live from [OpenAlex](https://openalex.org) (free, CC0, no key). If the API can't be reached, the app falls back to `data/sample.json`, a saved snapshot of the most-cited joint papers among 8 universities.
 
