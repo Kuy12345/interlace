@@ -1,0 +1,875 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Interlace</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Find the papers two or more universities wrote together, and the researchers who connect them.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap">
+<style>
+/* Layout: a full-bleed canvas of papers falls in brick-bond rows; one centred column of frosted-glass panels floats over it. */
+:root{
+  --bg:#E8EBEF; --paper:#FDFDFB; --paper-ink:#1A1E25; --paper-mute:#D3D7DE; --paper-rule:#E6E8EC;
+  --ink:#0E1116; --ink-2:#464D58; --ink-3:#7B828E; --hair:rgba(14,17,22,.09); --hair-2:rgba(14,17,22,.05);
+  --glass:rgba(250,251,253,.56); --glass-strong:rgba(252,253,254,.84); --glass-edge:rgba(255,255,255,.9);
+  --glass-shadow:0 1px 0 rgba(255,255,255,.75) inset,0 24px 60px -24px rgba(22,32,52,.28),0 2px 8px rgba(22,32,52,.06);
+  --veil-1:rgba(232,235,239,.30); --veil-mid:rgba(232,235,239,.6); --veil-2:rgba(232,235,239,.92);
+  --accent:#1D5BF0; --accent-soft:rgba(29,91,240,.10); --on-accent:#fff;
+  --u1:#2563EB; --u2:#E4572E; --u3:#0E9F6E; --u4:#8B5CF6; --u5:#C98500;
+  --font-ui:"Geist",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  --font-paper:"Newsreader","Iowan Old Style","Palatino Linotype",Georgia,serif;
+  --font-mono:"Geist Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --r-lg:26px; --r-md:16px; --r-sm:10px;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0A0C10; --paper:#161920; --paper-ink:#D9DDE4; --paper-mute:#2A2F39; --paper-rule:#222730;
+  --ink:#F2F4F7; --ink-2:#AAB1BC; --ink-3:#747C88; --hair:rgba(255,255,255,.09); --hair-2:rgba(255,255,255,.05);
+  --glass:rgba(22,25,31,.52); --glass-strong:rgba(26,29,36,.88); --glass-edge:rgba(255,255,255,.10);
+  --glass-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 24px 60px -24px rgba(0,0,0,.7),0 2px 8px rgba(0,0,0,.3);
+  --veil-1:rgba(10,12,16,.38); --veil-mid:rgba(10,12,16,.62); --veil-2:rgba(10,12,16,.88);
+  --accent:#6B95FF; --accent-soft:rgba(107,149,255,.14); --on-accent:#0A0C10;
+  --u1:#6B95FF; --u2:#FF7D55; --u3:#34C795; --u4:#A98BFA; --u5:#F2B42A; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0A0C10; --paper:#161920; --paper-ink:#D9DDE4; --paper-mute:#2A2F39; --paper-rule:#222730;
+  --ink:#F2F4F7; --ink-2:#AAB1BC; --ink-3:#747C88; --hair:rgba(255,255,255,.09); --hair-2:rgba(255,255,255,.05);
+  --glass:rgba(22,25,31,.52); --glass-strong:rgba(26,29,36,.88); --glass-edge:rgba(255,255,255,.10);
+  --glass-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 24px 60px -24px rgba(0,0,0,.7),0 2px 8px rgba(0,0,0,.3);
+  --veil-1:rgba(10,12,16,.38); --veil-mid:rgba(10,12,16,.62); --veil-2:rgba(10,12,16,.88);
+  --accent:#6B95FF; --accent-soft:rgba(107,149,255,.14); --on-accent:#0A0C10;
+  --u1:#6B95FF; --u2:#FF7D55; --u3:#34C795; --u4:#A98BFA; --u5:#F2B42A; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-ui);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;min-height:100vh}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
+a{color:inherit}
+
+#bg{position:fixed;inset:0;width:100%;height:100%;z-index:0;display:block}
+.veil{position:fixed;inset:0;z-index:1;pointer-events:none;
+  background:radial-gradient(58% 40% at 50% 30%,var(--veil-2) 0%,var(--veil-mid) 60%,var(--veil-1) 100%),linear-gradient(to bottom,transparent 45%,var(--veil-2))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+
+.glass{background:var(--glass);-webkit-backdrop-filter:blur(26px) saturate(170%);backdrop-filter:blur(26px) saturate(170%);
+  border:1px solid var(--glass-edge);box-shadow:var(--glass-shadow)}
+
+.wrap{position:relative;z-index:2;max-width:1080px;margin:0 auto;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+
+/* top bar */
+.top{position:relative;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:14px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:-.01em;font-size:16px;padding:7px 14px 7px 9px;border-radius:999px}
+.mark{width:22px;height:22px;display:block}
+.src{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-2);padding:7px 13px;border-radius:999px;white-space:nowrap}
+.src i{width:7px;height:7px;border-radius:50%;background:var(--ink-3);display:block}
+.src[data-mode="live"] i{background:#22B573;box-shadow:0 0 0 3px rgba(34,181,115,.18)}
+.src[data-mode="sample"] i{background:#E3A008;box-shadow:0 0 0 3px rgba(227,160,8,.18)}
+
+/* hero */
+.hero{display:grid;justify-items:center;text-align:center;gap:18px;padding-block:9vh 34px}
+.kicker{font-family:var(--font-mono);font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2)}
+h1{margin:0;text-shadow:0 0 28px var(--bg),0 0 56px var(--bg);font-family:var(--font-paper);font-weight:500;font-size:clamp(36px,6.4vw,68px);line-height:1.02;letter-spacing:-.025em;max-width:15ch;text-wrap:balance}
+h1 em{font-style:italic;color:var(--ink-2)}
+.lede{margin:0;text-shadow:0 0 18px var(--bg);max-width:52ch;color:var(--ink-2);font-size:16.5px;text-wrap:pretty}
+
+.composer{position:relative;z-index:10;width:min(760px,100%);border-radius:var(--r-lg);padding:10px;text-align:left;margin-top:10px}
+.field{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:56px;padding:6px 8px 6px 14px;border-radius:18px;background:var(--glass-strong);border:1px solid var(--hair)}
+.field svg.search-ic{flex:none;color:var(--ink-3)}
+.chip{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 6px 0 12px;border-radius:999px;font-weight:500;font-size:14px;
+  background:color-mix(in srgb,var(--c) 12%,transparent);border:1px solid color-mix(in srgb,var(--c) 30%,transparent);animation:pop .28s cubic-bezier(.2,.9,.3,1.3)}
+.chip .dot{width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip button{width:24px;height:24px;border-radius:50%;border:0;background:transparent;color:var(--ink-2);display:grid;place-items:center}
+.chip button:hover{background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--ink)}
+.cross{color:var(--ink-3);font-family:var(--font-paper);font-style:italic;font-size:18px;margin:0 -2px}
+@keyframes pop{from{transform:scale(.85);opacity:0}}
+#q{flex:1 1 180px;min-width:0;height:42px;border:0;background:transparent;outline:none;font-size:16px}
+#q::placeholder{color:var(--ink-3)}
+.hint{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;padding:10px 8px 2px;font-size:13px;color:var(--ink-3)}
+.tries{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.try{border:1px solid var(--hair);background:transparent;border-radius:999px;padding:4px 11px;font-size:12.5px;color:var(--ink-2)}
+.try:hover{background:var(--glass-strong);color:var(--ink)}
+
+.drop{position:absolute;left:10px;right:10px;top:calc(100% - 4px);z-index:20;border-radius:18px;padding:6px;max-height:340px;overflow:auto;background:var(--glass-strong);
+  -webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);border:1px solid var(--glass-edge);box-shadow:var(--glass-shadow)}
+.opt{display:flex;justify-content:space-between;align-items:baseline;gap:12px;width:100%;text-align:left;border:0;background:transparent;padding:10px 12px;border-radius:12px}
+.opt[aria-selected="true"],.opt:hover{background:var(--accent-soft)}
+.opt b{font-weight:500}
+.opt span{color:var(--ink-3);font-size:12.5px;white-space:nowrap}
+.opt-empty{padding:12px;color:var(--ink-3);font-size:13.5px}
+
+.note{width:min(760px,100%);font-size:12.5px;color:var(--ink-2);text-align:left;padding:10px 16px;border-radius:14px;line-height:1.45}
+.note b{font-weight:600;color:var(--ink)}
+
+/* results */
+.results{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.results>*{min-width:0}
+.panel{border-radius:var(--r-lg);padding:22px}
+.summary{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:22px 32px;align-items:end}
+.pairline{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:14px;color:var(--ink-2);margin-bottom:8px}
+.pairline .u{display:inline-flex;align-items:center;gap:7px;color:var(--ink);font-weight:500}
+.pairline .u i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+.count{font-family:var(--font-paper);font-size:clamp(44px,7vw,72px);line-height:.95;letter-spacing:-.03em;font-variant-numeric:tabular-nums;font-weight:500}
+.count small{display:block;font-family:var(--font-ui);font-size:14px;letter-spacing:0;color:var(--ink-2);margin-top:8px;font-weight:400}
+.spark{width:100%;min-width:0}
+.spark svg{display:block;width:100%;height:96px;overflow:visible}
+.spark .lbl{font-family:var(--font-mono);font-size:10.5px;fill:var(--ink-3)}
+.spark-cap{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-3);margin-bottom:6px}
+
+.controls{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;min-width:0}
+.lab{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);min-width:64px}
+.scroller{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px;flex:1;min-width:0;mask-image:linear-gradient(to right,#000 92%,transparent)}
+.scroller::-webkit-scrollbar{display:none}
+.pill{flex:none;border:1px solid var(--hair);background:var(--glass-strong);border-radius:999px;padding:6px 12px;font-size:13px;color:var(--ink-2);display:inline-flex;gap:7px;align-items:center;white-space:nowrap}
+.pill:hover{color:var(--ink);border-color:color-mix(in srgb,var(--ink) 18%,transparent)}
+.pill[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.pill .n{font-family:var(--font-mono);font-size:11px;opacity:.7;font-variant-numeric:tabular-nums}
+.seg{display:inline-flex;padding:3px;border-radius:999px;background:var(--hair-2);border:1px solid var(--hair)}
+.seg button{border:0;background:transparent;padding:6px 14px;border-radius:999px;font-size:13px;color:var(--ink-2);white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--glass-strong);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08),0 0 0 1px var(--hair)}
+.kw{height:34px;border-radius:999px;border:1px solid var(--hair);background:var(--glass-strong);padding:0 14px;font-size:13px;min-width:0;flex:1 1 180px;max-width:280px;outline:none}
+.kw:focus{border-color:var(--accent)}
+.tog{display:inline-flex;align-items:center;gap:9px;font-size:13px;color:var(--ink-2);cursor:pointer;user-select:none}
+.tog input{appearance:none;width:34px;height:20px;border-radius:999px;background:var(--hair);position:relative;margin:0;transition:background .2s;cursor:pointer}
+.tog input::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .2s}
+.tog input:checked{background:var(--accent)}
+.tog input:checked::after{transform:translateX(14px)}
+.tog input:disabled{opacity:.45;cursor:not-allowed}
+.spacer{flex:1}
+
+.tabs{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.tabs .seg button{font-size:14px;padding:7px 16px}
+.tabs .seg .n{font-family:var(--font-mono);font-size:11.5px;color:var(--ink-3);margin-left:4px}
+.basis{font-size:12.5px;color:var(--ink-3)}
+
+/* papers */
+.plist{display:grid}
+.paper{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 20px;padding:16px 10px;margin:0 -10px;border-radius:14px;border:0;background:transparent;text-align:left;width:calc(100% + 20px);border-top:1px solid var(--hair-2)}
+.paper:first-child{border-top-color:transparent}
+.paper:hover{background:var(--hair-2)}
+.paper h3{margin:0;font-family:var(--font-paper);font-weight:500;font-size:19px;line-height:1.25;letter-spacing:-.005em;text-wrap:pretty;grid-column:1}
+.paper .au{grid-column:1;font-size:13.5px;color:var(--ink-2);display:flex;flex-wrap:wrap;gap:2px 12px}
+.paper .au span{display:inline-flex;align-items:center;gap:6px}
+.paper .au i{width:6px;height:6px;border-radius:50%;background:var(--c);flex:none}
+.paper .meta{grid-column:1;font-size:12.5px;color:var(--ink-3);display:flex;flex-wrap:wrap;gap:4px 14px}
+.paper .meta em{font-style:italic;font-family:var(--font-paper);font-size:14px;color:var(--ink-2)}
+.paper .side{grid-column:2;grid-row:1/span 3;text-align:right;display:grid;align-content:start;gap:6px;justify-items:end}
+.cites{font-family:var(--font-mono);font-size:13px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.cites small{display:block;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3)}
+.ftag{font-size:11.5px;color:var(--ink-2);border:1px solid var(--hair);border-radius:999px;padding:2px 9px;max-width:190px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.more{display:flex;justify-content:center;gap:10px;padding-top:14px}
+.btn{border:1px solid var(--hair);background:var(--glass-strong);border-radius:999px;padding:9px 18px;font-size:13.5px;font-weight:500}
+.btn:hover{border-color:color-mix(in srgb,var(--ink) 22%,transparent)}
+.btn.primary{background:var(--accent);color:var(--on-accent);border-color:transparent}
+
+/* people */
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:18px}
+.col h4{margin:0 0 6px;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600}
+.col h4 i{width:9px;height:9px;border-radius:50%;background:var(--c)}
+.col h4 span{font-weight:400;color:var(--ink-3);font-size:12.5px;margin-left:auto}
+.person{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:left;border:0;background:transparent;padding:9px 8px;margin:0 -8px;width:calc(100% + 16px);border-radius:12px}
+.person:hover{background:var(--hair-2)}
+.av{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:600;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);border:1px solid color-mix(in srgb,var(--c) 28%,transparent);position:relative}
+.av.bridge::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid var(--c2)}
+.person b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.person small{display:block;color:var(--ink-3);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.person .k{font-family:var(--font-mono);font-size:15px;font-variant-numeric:tabular-nums;text-align:right}
+.person .k small{font-family:var(--font-ui);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase}
+.badge{display:inline-block;font-size:10.5px;letter-spacing:.04em;padding:1px 7px;border-radius:999px;margin-left:6px;vertical-align:1px;color:var(--ink-2);border:1px solid var(--hair)}
+
+/* network */
+.net{position:relative;height:560px;border-radius:18px;overflow:hidden;background:var(--hair-2);border:1px solid var(--hair);touch-action:none}
+.net svg{display:block;width:100%;height:100%}
+.net .nlabel{font-size:11px;fill:var(--ink);paint-order:stroke;stroke:var(--glass-strong);stroke-width:3px;stroke-linejoin:round;pointer-events:none;font-family:var(--font-ui)}
+.legend{position:absolute;left:12px;top:12px;display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;padding:8px 12px;border-radius:12px;max-width:calc(100% - 24px)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+.legend .ring{background:transparent;border:2px solid var(--ink-2);width:10px;height:10px}
+.tip{position:absolute;pointer-events:none;padding:8px 11px;border-radius:12px;font-size:12.5px;max-width:240px;transform:translate(-50%,calc(-100% - 14px));opacity:0;transition:opacity .12s}
+.tip b{display:block;font-weight:600}
+.tip span{color:var(--ink-2)}
+.net-help{position:absolute;right:12px;bottom:10px;font-size:11.5px;color:var(--ink-3)}
+
+/* states */
+.sk{height:74px;border-radius:12px;margin:10px 0;background:linear-gradient(90deg,var(--hair-2),var(--hair),var(--hair-2));background-size:300% 100%;animation:sh 1.4s infinite linear}
+@keyframes sh{to{background-position:-300% 0}}
+.empty{padding:36px 10px;text-align:center;color:var(--ink-2)}
+.empty b{display:block;font-family:var(--font-paper);font-weight:500;font-size:22px;color:var(--ink);margin-bottom:4px}
+
+/* sheet */
+.scrim{position:fixed;inset:0;z-index:30;background:rgba(8,10,14,.28);opacity:0;transition:opacity .25s;pointer-events:none}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;z-index:31;top:calc(12px + env(safe-area-inset-top,0px));right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));
+  width:min(520px,calc(100% - 24px));border-radius:var(--r-lg);background:var(--glass-strong);-webkit-backdrop-filter:blur(40px) saturate(180%);backdrop-filter:blur(40px) saturate(180%);
+  border:1px solid var(--glass-edge);box-shadow:var(--glass-shadow);transform:translateX(calc(100% + 24px));transition:transform .38s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;overflow:hidden}
+.sheet.on{transform:none}
+.sheet-head{display:flex;justify-content:space-between;align-items:center;padding:14px 14px 0 22px}
+.sheet-head .kicker{font-size:10.5px}
+.x{width:34px;height:34px;border-radius:50%;border:0;background:var(--hair-2);display:grid;place-items:center;color:var(--ink-2)}
+.x:hover{background:var(--hair);color:var(--ink)}
+.sheet-body{overflow:auto;padding:10px 22px 28px;display:grid;grid-auto-rows:max-content;gap:20px;align-content:start;flex:1;min-height:0}
+.sheet h2{margin:0;font-family:var(--font-paper);font-weight:500;font-size:27px;line-height:1.15;letter-spacing:-.015em;text-wrap:balance}
+.sheet .sub{color:var(--ink-2);font-size:14px;margin-top:6px}
+.sheet .sub em{font-family:var(--font-paper);font-size:15.5px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--hair);border-radius:14px;overflow:hidden;border:1px solid var(--hair)}
+.stats div{background:var(--glass-strong);padding:12px 14px}
+.stats b{display:block;font-family:var(--font-mono);font-weight:500;font-size:18px;font-variant-numeric:tabular-nums}
+.stats span{font-size:11.5px;color:var(--ink-3)}
+.sec h5{margin:0 0 8px;font-family:var(--font-mono);font-weight:400;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
+.alist{display:grid;gap:2px}
+.arow{display:grid;grid-template-columns:10px minmax(0,1fr);gap:10px;align-items:baseline;padding:6px 8px;margin:0 -8px;border-radius:10px;border:0;background:transparent;text-align:left;width:calc(100% + 16px)}
+button.arow:hover{background:var(--hair-2)}
+.arow i{width:8px;height:8px;border-radius:50%;background:var(--c,var(--hair));transform:translateY(-1px)}
+.arow b{font-weight:500}
+.arow small{display:block;color:var(--ink-3);font-size:12.5px}
+.links{display:flex;flex-wrap:wrap;gap:8px}
+.links a{text-decoration:none}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tags span{font-size:12.5px;border:1px solid var(--hair);border-radius:999px;padding:3px 10px;color:var(--ink-2)}
+.mini{display:block;width:100%;text-align:left;border:0;background:transparent;padding:10px 8px;margin:0 -8px;width:calc(100% + 16px);border-radius:10px;border-top:1px solid var(--hair-2)}
+.mini:hover{background:var(--hair-2)}
+.mini b{display:block;font-family:var(--font-paper);font-weight:500;font-size:16px;line-height:1.3}
+.mini small{color:var(--ink-3);font-size:12.5px}
+.foot{margin-top:28px;text-align:center;font-size:12.5px;color:var(--ink-3)}
+.foot a{color:var(--ink-2)}
+
+@media (max-width:760px){
+  .hero{padding-block:6vh 22px}
+  .summary{grid-template-columns:1fr}
+  .panel{padding:16px}
+  .paper{grid-template-columns:1fr}
+  .paper .side{grid-column:1;grid-row:auto;display:flex;justify-content:flex-start;align-items:center;gap:10px;text-align:left}
+  .cites small{display:inline;margin-left:4px}
+  .net{height:440px}
+  .sheet{top:auto;left:calc(8px + env(safe-area-inset-left,0px));right:calc(8px + env(safe-area-inset-right,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));width:auto;height:84vh;transform:translateY(calc(100% + 24px))}
+  .lab{min-width:0;width:100%}
+  .src .long{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<div class="veil" aria-hidden="true"></div>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand glass">
+      <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="12" r="6.2" fill="none" stroke="var(--u1)" stroke-width="2.2"/><circle cx="15" cy="12" r="6.2" fill="none" stroke="var(--u2)" stroke-width="2.2"/></svg>
+      Interlace
+    </div>
+    <div class="src glass" id="src" data-mode="checking"><i></i><span id="srcText">Connecting…</span></div>
+  </header>
+
+  <section class="hero">
+    <div class="kicker">Cross-university research finder</div>
+    <h1>Who already works <em>between</em> your universities?</h1>
+    <p class="lede">Add two or more universities. Interlace finds the papers with authors from all of them, and the researchers who connect the two groups.</p>
+
+    <div class="composer glass" id="composer">
+      <div class="field" id="field">
+        <svg class="search-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <span id="chips" style="display:contents"></span>
+        <input id="q" type="text" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="drop" aria-label="Add a university" placeholder="Add a university…">
+      </div>
+      <div class="drop" id="drop" role="listbox" hidden></div>
+      <div class="hint">
+        <span id="hintText">Add at least two universities.</span>
+        <span class="tries" id="tries"></span>
+      </div>
+    </div>
+    <div class="note glass" id="sampleNote" hidden></div>
+  </section>
+
+  <main class="results" id="results" hidden>
+    <section class="panel glass summary" id="summary"></section>
+    <section class="panel glass controls" id="controls"></section>
+    <section class="panel glass" id="view"></section>
+  </main>
+
+  <p class="foot">Paper and affiliation data from <a href="https://openalex.org" target="_blank" rel="noopener">OpenAlex</a> (CC0). Affiliations come from publisher metadata and can be incomplete.</p>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" aria-hidden="true">
+  <div class="sheet-head"><span class="kicker" id="sheetKicker"></span>
+    <button class="x" id="sheetClose" aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="sheet-body" id="sheetBody"></div>
+</aside>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script>
+/* ---------- utilities ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const strip = s => String(s ?? '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+const fmt = n => Number(n || 0).toLocaleString('en-US');
+const short = u => u ? String(u).split('/').pop() : null;
+const YEAR = new Date().getFullYear();
+const initials = n => n.split(/[\s.-]+/).filter(Boolean).filter((w, i, a) => i === 0 || i === a.length - 1).map(w => w[0]).join('').toUpperCase().slice(0, 2);
+const debounce = (f, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => f(...a), ms); }; };
+
+const KNOWN = [
+  {id:'I40120149', name:'University of Oxford', short:'Oxford'},
+  {id:'I241749', name:'University of Cambridge', short:'Cambridge'},
+  {id:'I47508984', name:'Imperial College London', short:'Imperial'},
+  {id:'I63966007', name:'Massachusetts Institute of Technology', short:'MIT'},
+  {id:'I97018004', name:'Stanford University', short:'Stanford'},
+  {id:'I35440088', name:'ETH Zurich', short:'ETH Zurich'},
+  {id:'I185261750', name:'University of Toronto', short:'Toronto'},
+  {id:'I165779595', name:'The University of Melbourne', short:'Melbourne'},
+];
+const TRIES = [['I40120149','I35440088'], ['I63966007','I97018004'], ['I185261750','I165779595','I241749']];
+const shortName = n => (KNOWN.find(k => k.name === n) || {}).short || n.replace(/^The /, '').replace(/^University of /, '');
+
+/* ---------- data sources ---------- */
+const API = 'https://api.openalex.org';
+async function getJSON(url, ms = 20000) {
+  const c = new AbortController(); const t = setTimeout(() => c.abort(), ms);
+  try { const r = await fetch(url, {signal: c.signal}); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
+  finally { clearTimeout(t); }
+}
+
+const Live = {
+  mode: 'live', PER: 100,
+  async available() { try { await getJSON(API + '/works?per_page=1&select=id', 6000); return true; } catch { return false; } },
+  async suggest(q) {
+    const d = await getJSON(API + '/autocomplete/institutions?q=' + encodeURIComponent(q), 8000);
+    return d.results.map(r => ({id: short(r.id), name: r.display_name, hint: r.hint || ''}));
+  },
+  filter(s, {noField, noYears} = {}) {
+    const f = s.unis.map(u => 'authorships.institutions.lineage:' + u.id);
+    f.push('type:article|review|preprint');
+    if (!s.big) f.push('authors_count:<51');
+    if (s.field && !noField) f.push('primary_topic.field.id:' + s.field);
+    if (!noYears && s.yFrom) f.push('publication_year:' + s.yFrom + '-' + YEAR);
+    return f.join(',');
+  },
+  async query(s, page = 1) {
+    const ids = new Set(s.unis.map(u => u.id));
+    const q = s.q ? '&search=' + encodeURIComponent(s.q) : '';
+    const sort = s.sort === 'new' ? 'publication_date:desc' : 'cited_by_count:desc';
+    const sel = 'id,doi,title,publication_year,cited_by_count,primary_location,primary_topic,authorships';
+    const wReq = getJSON(`${API}/works?filter=${this.filter(s)}${q}&per_page=${this.PER}&page=${page}&sort=${sort}&select=${sel}`);
+    if (page > 1) { const w = await wReq; return {works: w.results.map(x => normLive(x, ids)), hasMore: page * this.PER < w.meta.count}; }
+    const [w, fg, yg] = await Promise.all([
+      wReq,
+      getJSON(`${API}/works?filter=${this.filter(s, {noField: true})}${q}&group_by=primary_topic.field.id`),
+      getJSON(`${API}/works?filter=${this.filter(s, {noYears: true})}${q}&group_by=publication_year`)
+    ]);
+    return {
+      total: w.meta.count, approx: false,
+      fields: fg.group_by.filter(g => g.key !== 'unknown').map(g => ({id: short(g.key), name: g.key_display_name, count: g.count})),
+      years: yg.group_by.filter(g => /^\d+$/.test(g.key)).map(g => ({y: +g.key, count: g.count})),
+      works: w.results.map(x => normLive(x, ids)),
+      hasMore: this.PER < w.meta.count
+    };
+  }
+};
+function normLive(w, ids) {
+  const pt = w.primary_topic || {}, src = (w.primary_location || {}).source || {};
+  return {
+    id: short(w.id), title: strip(w.title) || 'Untitled', year: w.publication_year, cites: w.cited_by_count || 0,
+    venue: src.display_name || '', doi: w.doi, field: pt.field ? short(pt.field.id) : null, fieldName: pt.field ? pt.field.display_name : '', topic: pt.display_name || '',
+    authors: (w.authorships || []).map(a => {
+      const unis = new Set();
+      for (const i of a.institutions || []) for (const l of (i.lineage && i.lineage.length ? i.lineage : [i.id])) { const k = short(l); if (ids.has(k)) unis.add(k); }
+      return {name: (a.author && a.author.display_name) || a.raw_author_name || 'Unknown author', id: short(a.author && a.author.id) || ('raw:' + a.raw_author_name), insts: (a.institutions || []).map(i => i.display_name).filter(Boolean), unis: [...unis]};
+    })
+  };
+}
+
+const Sample = {
+  mode: 'sample', d: null,
+  async load() { if (!this.d) { const r = await fetch('data/sample.json'); if (!r.ok) throw new Error('no sample'); this.d = await r.json(); } return this.d; },
+  async available() { try { await this.load(); return true; } catch { return false; } },
+  list() { return this.d.unis.map((id, i) => ({id, name: this.d.insts[i][1], hint: ''})); },
+  async suggest(q) { const l = q.toLowerCase(); return this.list().filter(u => u.name.toLowerCase().includes(l) || shortName(u.name).toLowerCase().includes(l)); },
+  key(a, b) { const u = this.d.unis; return u.indexOf(a) < u.indexOf(b) ? a + '|' + b : b + '|' + a; },
+  norm(w, ids) {
+    const d = this.d;
+    return {
+      id: w.id, title: strip(w.t) || 'Untitled', year: w.y, cites: w.c, venue: w.v || '', doi: w.doi, field: w.f, fieldName: d.fields[w.f] || '', topic: w.tp || '',
+      authors: w.a.map(([name, id, inst, lin]) => ({name, id: id || 'raw:' + name, insts: inst.map(i => d.insts[i][1]), unis: lin.map(i => d.unis[i]).filter(x => ids.has(x))}))
+    };
+  },
+  async query(s) {
+    const d = this.d, ids = s.unis.map(u => u.id), idset = new Set(ids), pool = new Set();
+    for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) { const p = d.pairs[this.key(ids[i], ids[j])]; if (p) p.works.forEach(x => pool.add(x)); }
+    let works = [...pool].map(i => this.norm(d.works[i], idset)).filter(w => ids.every(id => w.authors.some(a => a.unis.includes(id))));
+    if (s.q) { const q = s.q.toLowerCase(); works = works.filter(w => (w.title + ' ' + w.topic + ' ' + w.venue).toLowerCase().includes(q)); }
+    const inYears = w => !s.yFrom || w.year >= s.yFrom, inField = w => !s.field || w.field === s.field;
+    const pair = ids.length === 2 && !s.q ? d.pairs[this.key(ids[0], ids[1])] : null;
+    const count = (arr, k) => { const m = new Map(); arr.forEach(w => { if (w[k] != null) m.set(w[k], (m.get(w[k]) || 0) + 1); }); return m; };
+    const fields = pair && !s.yFrom ? pair.fields.map(([id, c]) => ({id, name: d.fields[id], count: c}))
+      : [...count(works.filter(inYears), 'field')].map(([id, c]) => ({id, name: d.fields[id], count: c})).sort((a, b) => b.count - a.count);
+    const years = pair && !s.field ? pair.years.map(([y, c]) => ({y, count: c})) : [...count(works.filter(inField), 'year')].map(([y, c]) => ({y, count: c}));
+    const list = works.filter(inYears).filter(inField).sort(s.sort === 'new' ? (a, b) => b.year - a.year || b.cites - a.cites : (a, b) => b.cites - a.cites);
+    const exact = pair && !s.field && !s.yFrom;
+    return {total: exact ? pair.total : list.length, approx: !exact, fields, years, works: list, hasMore: false};
+  }
+};
+
+/* ---------- state ---------- */
+const S = {src: null, unis: [], field: null, yFrom: null, sort: 'cited', big: false, q: '', tab: 'papers', res: null, works: [], people: [], shown: 30, page: 1, hasMore: false, loading: false, err: null, token: 0};
+const uniIndex = id => S.unis.findIndex(u => u.id === id);
+const uniColor = id => `var(--u${(uniIndex(id) % 5) + 1})`;
+
+/* ---------- composer ---------- */
+const qEl = $('#q'), dropEl = $('#drop');
+let opts = [], optIx = 0;
+function renderChips() {
+  $('#chips').innerHTML = S.unis.map((u, i) => (i ? '<span class="cross" aria-hidden="true">×</span>' : '') +
+    `<span class="chip" style="--c:${uniColor(u.id)}"><span class="dot"></span>${esc(shortName(u.name))}<button data-rm="${u.id}" aria-label="Remove ${esc(u.name)}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></span>`).join('');
+  qEl.placeholder = S.unis.length === 0 ? 'Add a university…' : S.unis.length < 5 ? 'Add another…' : '';
+  qEl.disabled = S.unis.length >= 5;
+  $('#hintText').textContent = S.unis.length === 0 ? 'Add at least two universities.' : S.unis.length === 1 ? 'Add one more university to search.' : S.unis.length < 5 ? 'Add more to narrow the search to papers shared by all.' : 'Five universities is the limit.';
+}
+function renderTries() {
+  $('#tries').innerHTML = '<span>Try</span>' + TRIES.map((t, i) => `<button class="try" data-try="${i}">${t.map(id => KNOWN.find(k => k.id === id).short).join(' × ')}</button>`).join('');
+}
+function addUni(u) {
+  if (S.unis.some(x => x.id === u.id) || S.unis.length >= 5) return;
+  S.unis.push(u); qEl.value = ''; closeDrop(); renderChips(); selectionChanged();
+}
+function closeDrop() { dropEl.hidden = true; qEl.setAttribute('aria-expanded', 'false'); opts = []; }
+function renderDrop() {
+  if (!opts.length) { dropEl.innerHTML = `<div class="opt-empty">No matching institution${S.src && S.src.mode === 'sample' ? ' in the sample' : ''}.</div>`; }
+  else dropEl.innerHTML = opts.map((o, i) => `<button class="opt" role="option" id="opt${i}" aria-selected="${i === optIx}" data-opt="${i}"><b>${esc(o.name)}</b><span>${esc(o.hint)}</span></button>`).join('');
+  dropEl.hidden = false; qEl.setAttribute('aria-expanded', 'true');
+}
+const suggest = debounce(async v => {
+  if (!S.src) return;
+  const q = v.trim();
+  if (!q && S.src.mode === 'sample') { opts = S.src.list().filter(u => !S.unis.some(x => x.id === u.id)); optIx = 0; return renderDrop(); }
+  if (q.length < 2) return closeDrop();
+  try { const r = await S.src.suggest(q); if (qEl.value.trim() !== q) return; opts = r.filter(u => !S.unis.some(x => x.id === u.id)).slice(0, 8); optIx = 0; renderDrop(); }
+  catch { dropEl.innerHTML = '<div class="opt-empty">Couldn’t load suggestions. Check your connection.</div>'; dropEl.hidden = false; }
+}, 160);
+qEl.addEventListener('input', () => suggest(qEl.value));
+qEl.addEventListener('focus', () => { if (S.src && S.src.mode === 'sample' && !qEl.value) suggest(''); });
+qEl.addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown' && opts.length) { optIx = (optIx + 1) % opts.length; renderDrop(); e.preventDefault(); }
+  else if (e.key === 'ArrowUp' && opts.length) { optIx = (optIx - 1 + opts.length) % opts.length; renderDrop(); e.preventDefault(); }
+  else if (e.key === 'Enter' && opts[optIx]) { addUni(opts[optIx]); e.preventDefault(); }
+  else if (e.key === 'Escape') closeDrop();
+  else if (e.key === 'Backspace' && !qEl.value && S.unis.length) { S.unis.pop(); renderChips(); selectionChanged(); }
+});
+dropEl.addEventListener('mousedown', e => e.preventDefault());
+dropEl.addEventListener('click', e => { const b = e.target.closest('[data-opt]'); if (b) addUni(opts[+b.dataset.opt]); });
+document.addEventListener('click', e => { if (!e.target.closest('#composer')) closeDrop(); });
+$('#field').addEventListener('click', e => {
+  const rm = e.target.closest('[data-rm]');
+  if (rm) { S.unis = S.unis.filter(u => u.id !== rm.dataset.rm); renderChips(); selectionChanged(); return; }
+  if (!e.target.closest('.chip')) qEl.focus();
+});
+$('#tries').addEventListener('click', e => {
+  const b = e.target.closest('[data-try]'); if (!b) return;
+  S.unis = TRIES[+b.dataset.try].map(id => { const k = KNOWN.find(x => x.id === id); return {id, name: k.name, hint: ''}; });
+  renderChips(); selectionChanged();
+});
+
+function selectionChanged() {
+  S.field = null; S.q = '';
+  try { history.replaceState(null, '', S.unis.length ? '#' + S.unis.map(u => u.id).join('-') : location.pathname); } catch {}
+  run();
+}
+
+/* ---------- query ---------- */
+async function run() {
+  const token = ++S.token;
+  if (S.unis.length < 2) { $('#results').hidden = true; return; }
+  $('#results').hidden = false;
+  S.loading = true; S.err = null; S.shown = 30; S.page = 1;
+  renderAll();
+  try {
+    const r = await S.src.query(S);
+    if (token !== S.token) return;
+    S.res = r; S.works = r.works; S.hasMore = r.hasMore;
+  } catch (e) {
+    if (token !== S.token) return;
+    S.err = e; S.res = null; S.works = [];
+  }
+  S.loading = false; S.people = buildPeople(S.works);
+  renderAll();
+  Bg.feed(S.works);
+}
+async function loadMore() {
+  const token = S.token; S.page++;
+  const btn = $('#moreRemote'); if (btn) { btn.disabled = true; btn.textContent = 'Loading…'; }
+  try {
+    const r = await S.src.query(S, S.page);
+    if (token !== S.token) return;
+    S.works = S.works.concat(r.works); S.hasMore = r.hasMore; S.shown += 30; S.people = buildPeople(S.works);
+  } catch { S.page--; }
+  renderAll();
+}
+
+function buildPeople(works) {
+  const m = new Map();
+  for (const w of works) {
+    const seen = new Set();
+    for (const a of w.authors) {
+      if (!a.unis.length || seen.has(a.id)) continue; seen.add(a.id);
+      let p = m.get(a.id);
+      if (!p) { p = {id: a.id, name: a.name, unis: new Set(), works: [], cites: 0, first: 9999, last: 0, topics: new Map(), insts: a.insts}; m.set(a.id, p); }
+      a.unis.forEach(u => p.unis.add(u));
+      p.works.push(w); p.cites += w.cites;
+      if (w.year) { p.first = Math.min(p.first, w.year); if (w.year > p.last) { p.last = w.year; p.insts = a.insts; } }
+      if (w.topic) p.topics.set(w.topic, (p.topics.get(w.topic) || 0) + 1);
+    }
+  }
+  return [...m.values()].map(p => ({...p, unis: [...p.unis].sort((a, b) => uniIndex(a) - uniIndex(b)), count: p.works.length, topTopic: [...p.topics].sort((a, b) => b[1] - a[1])[0]?.[0] || ''}))
+    .sort((a, b) => b.count - a.count || b.cites - a.cites);
+}
+
+/* ---------- rendering ---------- */
+function renderAll() { renderSummary(); renderControls(); renderView(); }
+
+function renderSummary() {
+  const el = $('#summary'), r = S.res;
+  const line = S.unis.map((u, i) => (i ? '<span class="cross">×</span>' : '') + `<span class="u" style="--c:${uniColor(u.id)}"><i></i>${esc(u.name)}</span>`).join('');
+  if (S.err) { el.innerHTML = `<div><div class="pairline">${line}</div><div class="empty" style="text-align:left;padding:8px 0"><b>Couldn’t reach the paper database.</b>Check your connection, then <button class="btn" id="retry" style="margin-left:6px">Try again</button></div></div>`; return; }
+  const total = S.loading || !r ? '—' : fmt(r.total);
+  const what = S.unis.length === 2 ? 'papers with authors from both' : `papers with authors from all ${S.unis.length}`;
+  const qual = [S.field && r ? (r.fields.find(f => f.id === S.field) || {}).name : null, S.yFrom ? 'since ' + S.yFrom : null, S.q ? `matching “${S.q}”` : null].filter(Boolean).join(', ');
+  const note = r && r.approx && S.src.mode === 'sample' ? ' in this sample' : '';
+  el.innerHTML = `<div style="min-width:0"><div class="pairline">${line}</div><div class="count">${total}<small>${what}${note}${qual ? ' · ' + esc(qual) : ''}</small></div></div>
+    <div class="spark">${S.loading || !r ? '<div class="sk" style="height:96px"></div>' : spark(r.years)}</div>`;
+}
+function spark(years) {
+  if (!years.length) return '';
+  const lo = Math.max(Math.min(...years.map(y => y.y)), YEAR - 29), hi = YEAR, n = hi - lo + 1;
+  const m = new Map(years.map(y => [y.y, y.count])), max = Math.max(1, ...[...m].filter(([y]) => y >= lo).map(([, c]) => c));
+  const W = 400, H = 80, bw = W / n;
+  let bars = '';
+  for (let y = lo; y <= hi; y++) {
+    const c = m.get(y) || 0, h = c ? Math.max(2, (c / max) * H) : 0, on = !S.yFrom || y >= S.yFrom;
+    bars += `<rect x="${((y - lo) * bw + 1).toFixed(1)}" y="${(H - h).toFixed(1)}" width="${Math.max(1, bw - 2).toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="${on ? 'var(--accent)' : 'var(--ink-3)'}" opacity="${on ? (y === hi ? .55 : .9) : .25}"><title>${y}: ${fmt(c)} papers</title></rect>`;
+  }
+  const peak = [...m].filter(([y]) => y >= lo).sort((a, b) => b[1] - a[1])[0];
+  return `<div class="spark-cap"><span>Joint papers per year</span><span>Peak ${peak[0]} · ${fmt(peak[1])}</span></div>
+    <svg viewBox="0 0 ${W} ${H + 16}" preserveAspectRatio="none" role="img" aria-label="Joint papers per year from ${lo} to ${hi}">
+    <line x1="0" x2="${W}" y1="${H + .5}" y2="${H + .5}" stroke="var(--hair)"/>${bars}</svg>
+    <div class="spark-cap" style="margin:4px 0 0"><span>${lo}</span><span>${hi}${hi === YEAR ? ' (so far)' : ''}</span></div>`;
+}
+
+function renderControls() {
+  const el = $('#controls'), r = S.res;
+  if (S.err) { el.hidden = true; return; } el.hidden = false;
+  const fields = r ? r.fields.slice().sort((a, b) => b.count - a.count) : [];
+  const allCount = fields.reduce((s, f) => s + f.count, 0);
+  const ranges = [[null, 'All years'], [YEAR - 4, 'Last 5 years'], [YEAR - 9, 'Last 10 years'], [2000, 'Since 2000']];
+  const kwFocused = document.activeElement && document.activeElement.id === 'kw';
+  if (kwFocused && el.dataset.ready) { // keep the keyword box intact while typing; refresh subjects only
+    $('#fieldsRow').innerHTML = fieldPills(fields, allCount); return;
+  }
+  el.innerHTML = `
+    <div class="row"><span class="lab">Subject</span><div class="scroller" id="fieldsRow">${S.loading && !r ? '<span class="pill">Loading subjects…</span>' : fieldPills(fields, allCount)}</div></div>
+    <div class="row"><span class="lab">Refine</span>
+      <div class="seg" role="group" aria-label="Years">${ranges.map(([y, l]) => `<button data-year="${y ?? ''}" aria-pressed="${S.yFrom === y}">${l}</button>`).join('')}</div>
+      <div class="seg" role="group" aria-label="Sort"><button data-sort="cited" aria-pressed="${S.sort === 'cited'}">Most cited</button><button data-sort="new" aria-pressed="${S.sort === 'new'}">Newest</button></div>
+      <input class="kw" id="kw" type="search" placeholder="Keyword, e.g. quantum" value="${esc(S.q)}" aria-label="Filter by keyword">
+      <label class="tog" title="${S.src.mode === 'sample' ? 'The sample only holds papers with 50 or fewer authors.' : 'Papers with more than 50 authors are usually large consortia.'}"><input type="checkbox" id="big" ${S.big ? 'checked' : ''} ${S.src.mode === 'sample' ? 'disabled' : ''}> Include 50+ author consortia</label>
+    </div>`;
+  el.dataset.ready = 1;
+}
+function fieldPills(fields, allCount) {
+  return `<button class="pill" data-field="" aria-pressed="${!S.field}">All subjects <span class="n">${fmt(allCount)}</span></button>` +
+    fields.map(f => `<button class="pill" data-field="${f.id}" aria-pressed="${S.field === f.id}">${esc(f.name)} <span class="n">${fmt(f.count)}</span></button>`).join('');
+}
+$('#controls').addEventListener('click', e => {
+  const f = e.target.closest('[data-field]'), y = e.target.closest('[data-year]'), so = e.target.closest('[data-sort]');
+  if (f) { S.field = f.dataset.field || null; run(); }
+  else if (y) { S.yFrom = y.dataset.year ? +y.dataset.year : null; run(); }
+  else if (so && S.sort !== so.dataset.sort) { S.sort = so.dataset.sort; run(); }
+});
+$('#controls').addEventListener('change', e => { if (e.target.id === 'big') { S.big = e.target.checked; run(); } });
+const kwRun = debounce(v => { if (v !== S.q) { S.q = v; run(); } }, 450);
+$('#controls').addEventListener('input', e => { if (e.target.id === 'kw') kwRun(e.target.value.trim()); });
+$('#summary').addEventListener('click', e => { if (e.target.id === 'retry') run(); });
+
+function renderView() {
+  const el = $('#view');
+  if (S.err) { el.hidden = true; return; } el.hidden = false;
+  const nP = S.loading ? '' : `<span class="n">${fmt(S.works.length)}${S.hasMore ? '+' : ''}</span>`;
+  const nR = S.loading ? '' : `<span class="n">${fmt(S.people.length)}</span>`;
+  const basis = S.loading ? '' : S.tab === 'papers' ? '' : `Built from the ${fmt(S.works.length)} ${S.sort === 'new' ? 'newest' : 'most-cited'} joint papers loaded`;
+  el.innerHTML = `<div class="tabs"><div class="seg" role="tablist">
+      <button role="tab" data-tab="papers" aria-pressed="${S.tab === 'papers'}">Papers${nP}</button>
+      <button role="tab" data-tab="people" aria-pressed="${S.tab === 'people'}">Researchers${nR}</button>
+      <button role="tab" data-tab="network" aria-pressed="${S.tab === 'network'}">Network</button></div>
+      <span class="basis">${basis}</span></div><div id="tabBody"></div>`;
+  const b = $('#tabBody');
+  if (S.loading) { b.innerHTML = '<div class="sk"></div>'.repeat(5); return; }
+  if (!S.works.length) { b.innerHTML = `<div class="empty"><b>No joint papers match.</b>${S.field || S.yFrom || S.q ? 'Try another subject, a wider year range, or clear the keyword.' : 'These universities have no co-authored papers in the database yet.'}</div>`; return; }
+  if (S.tab === 'papers') b.innerHTML = renderPapers();
+  else if (S.tab === 'people') b.innerHTML = renderPeople();
+  else renderNetwork(b);
+}
+$('#view').addEventListener('click', e => {
+  const t = e.target.closest('[data-tab]'); if (t) { S.tab = t.dataset.tab; renderView(); return; }
+  const p = e.target.closest('[data-paper]'); if (p) return openPaper(p.dataset.paper);
+  const pe = e.target.closest('[data-person]'); if (pe) return openPerson(pe.dataset.person);
+  if (e.target.id === 'moreLocal') { S.shown += 30; renderView(); }
+  if (e.target.id === 'moreRemote') loadMore();
+});
+
+function authorLine(w, max = 6) {
+  const sel = w.authors.filter(a => a.unis.length), rest = w.authors.filter(a => !a.unis.length);
+  const pick = sel.slice(0, max).concat(rest.slice(0, Math.max(0, max - sel.length)));
+  const extra = w.authors.length - pick.length;
+  return pick.map(a => `<span>${a.unis.length ? `<i style="--c:${uniColor(a.unis[0])}"></i>` : ''}${esc(a.name)}</span>`).join('') + (extra > 0 ? `<span>+${extra} more</span>` : '');
+}
+function renderPapers() {
+  const list = S.works.slice(0, S.shown);
+  const more = S.shown < S.works.length ? `<button class="btn" id="moreLocal">Show more papers</button>` : S.hasMore ? `<button class="btn" id="moreRemote">Load the next 100</button>` : '';
+  return `<div class="plist">${list.map(w => `<button class="paper" data-paper="${w.id}">
+      <h3>${esc(w.title)}</h3>
+      <div class="au">${authorLine(w)}</div>
+      <div class="meta">${w.venue ? `<em>${esc(w.venue)}</em>` : ''}<span>${w.year || ''}</span>${w.topic ? `<span>${esc(w.topic)}</span>` : ''}</div>
+      <div class="side"><div class="cites">${fmt(w.cites)}<small>cited</small></div>${w.fieldName ? `<span class="ftag">${esc(w.fieldName)}</span>` : ''}</div>
+    </button>`).join('')}</div>${more ? `<div class="more">${more}</div>` : ''}`;
+}
+function personRow(p, home) {
+  const other = p.unis.filter(u => u !== home);
+  const c = uniColor(home), c2 = other.length ? uniColor(other[0]) : c;
+  return `<button class="person" data-person="${esc(p.id)}"><span class="av ${other.length ? 'bridge' : ''}" style="--c:${c};--c2:${c2}">${esc(initials(p.name))}</span>
+    <span style="min-width:0"><b>${esc(p.name)}${other.length ? `<span class="badge">also ${esc(shortName(S.unis[uniIndex(other[0])].name))}</span>` : ''}</b><small>${p.last ? (p.first === p.last ? p.last : p.first + '–' + p.last) : ''}${p.topTopic ? ' · ' + esc(p.topTopic) : ''}</small></span>
+    <span class="k">${p.count}<small>${p.count === 1 ? 'paper' : 'papers'}</small></span></button>`;
+}
+function renderPeople() {
+  return `<div class="cols">${S.unis.map(u => {
+    const ppl = S.people.filter(p => p.unis.includes(u.id));
+    return `<div class="col" style="--c:${uniColor(u.id)}"><h4><i></i>${esc(u.name)}<span>${fmt(ppl.length)} researchers</span></h4>${ppl.slice(0, 14).map(p => personRow(p, u.id)).join('')}</div>`;
+  }).join('')}</div>`;
+}
+
+/* ---------- network ---------- */
+let sim = null;
+function renderNetwork(host) {
+  if (sim) sim.stop();
+  if (typeof d3 === 'undefined') { host.innerHTML = '<div class="empty"><b>The network view couldn’t load.</b>Its graph library didn’t download. Reload the page to try again.</div>'; return; }
+  const ppl = S.people.slice(0, 80);
+  if (ppl.length < 2) { host.innerHTML = '<div class="empty"><b>Not enough researchers to draw a network.</b></div>'; return; }
+  host.innerHTML = `<div class="net" id="net"><div class="legend glass">${S.unis.map(u => `<span style="--c:${uniColor(u.id)}"><i></i>${esc(shortName(u.name))}</span>`).join('')}<span><i class="ring"></i>Holds both affiliations</span></div><div class="tip glass" id="tip"></div><div class="net-help">Drag to move · scroll to zoom · click a person</div></div>`;
+  const el = $('#net'), W = el.clientWidth, H = el.clientHeight;
+  const idx = new Map(ppl.map((p, i) => [p.id, i])), lm = new Map();
+  for (const w of S.works) {
+    const ids = [...new Set(w.authors.filter(a => idx.has(a.id)).map(a => a.id))];
+    for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) { const k = ids[i] < ids[j] ? ids[i] + '\u0001' + ids[j] : ids[j] + '\u0001' + ids[i]; lm.set(k, (lm.get(k) || 0) + 1); }
+  }
+  const n = S.unis.length, R = Math.min(W, H) * (n === 2 ? .24 : .26);
+  const centers = new Map(S.unis.map((u, i) => { const a = n === 2 ? (i ? 0 : Math.PI) : -Math.PI / 2 + i * 2 * Math.PI / n; return [u.id, [W / 2 + Math.cos(a) * R * (n === 2 ? 1.25 : 1), H / 2 + Math.sin(a) * R]]; }));
+  const nodes = ppl.map(p => { const cs = p.unis.map(u => centers.get(u)); return {id: p.id, p, r: 4.5 + Math.sqrt(p.count) * 3.2, tx: d3.mean(cs, c => c[0]), ty: d3.mean(cs, c => c[1]), x: d3.mean(cs, c => c[0]) + (Math.random() - .5) * 60, y: d3.mean(cs, c => c[1]) + (Math.random() - .5) * 60}; });
+  const links = [...lm].map(([k, w]) => { const [s, t] = k.split('\u0001'); return {source: s, target: t, w}; }).filter(l => idx.has(l.source) && idx.has(l.target));
+  const nb = new Map(nodes.map(d => [d.id, new Set()]));
+  links.forEach(l => { nb.get(l.source).add(l.target); nb.get(l.target).add(l.source); });
+
+  const svg = d3.select(el).insert('svg', ':first-child').attr('viewBox', [0, 0, W, H]);
+  const g = svg.append('g');
+  svg.call(d3.zoom().scaleExtent([.4, 4]).on('zoom', e => g.attr('transform', e.transform)));
+  const link = g.append('g').selectAll('line').data(links).join('line').attr('stroke', 'var(--ink-3)').attr('stroke-opacity', .22).attr('stroke-width', d => Math.min(4, .6 + Math.sqrt(d.w) * .7));
+  const node = g.append('g').selectAll('circle').data(nodes).join('circle').attr('r', d => d.r)
+    .style('fill', d => uniColor(d.p.unis[0])).style('stroke', d => d.p.unis.length > 1 ? uniColor(d.p.unis[1]) : 'var(--glass-strong)').attr('stroke-width', d => d.p.unis.length > 1 ? 3 : 1.5).style('cursor', 'pointer');
+  const top = new Set(ppl.slice(0, 16).map(p => p.id));
+  const label = g.append('g').selectAll('text').data(nodes.filter(d => top.has(d.id))).join('text').attr('class', 'nlabel').attr('text-anchor', 'middle').text(d => d.p.name);
+  const tip = $('#tip');
+  node.on('mouseenter', (e, d) => {
+    const near = nb.get(d.id);
+    node.attr('opacity', o => o.id === d.id || near.has(o.id) ? 1 : .18);
+    link.attr('stroke-opacity', l => l.source.id === d.id || l.target.id === d.id ? .7 : .05);
+    tip.innerHTML = `<b>${esc(d.p.name)}</b><span>${d.p.count} joint ${d.p.count === 1 ? 'paper' : 'papers'} · ${near.size} co-authors here</span>`;
+    tip.style.opacity = 1;
+  }).on('mousemove', e => { const b = el.getBoundingClientRect(); tip.style.left = (e.clientX - b.left) + 'px'; tip.style.top = (e.clientY - b.top) + 'px'; })
+    .on('mouseleave', () => { node.attr('opacity', 1); link.attr('stroke-opacity', .22); tip.style.opacity = 0; })
+    .on('click', (e, d) => openPerson(d.id))
+    .call(d3.drag().on('start', (e, d) => { if (!e.active) sim.alphaTarget(.25).restart(); d.fx = d.x; d.fy = d.y; })
+      .on('drag', (e, d) => { d.fx = e.x; d.fy = e.y; }).on('end', (e, d) => { if (!e.active) sim.alphaTarget(0); d.fx = d.fy = null; }));
+  sim = d3.forceSimulation(nodes)
+    .force('link', d3.forceLink(links).id(d => d.id).distance(l => 34 + 40 / Math.sqrt(l.w)).strength(.25))
+    .force('charge', d3.forceManyBody().strength(-70))
+    .force('x', d3.forceX(d => d.tx).strength(.07)).force('y', d3.forceY(d => d.ty).strength(.07))
+    .force('collide', d3.forceCollide(d => d.r + 2.5))
+    .on('tick', () => {
+      link.attr('x1', d => d.source.x).attr('y1', d => d.source.y).attr('x2', d => d.target.x).attr('y2', d => d.target.y);
+      node.attr('cx', d => d.x).attr('cy', d => d.y);
+      label.attr('x', d => d.x).attr('y', d => d.y - d.r - 5);
+    });
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { sim.stop(); for (let i = 0; i < 300; i++) sim.tick(); sim.on('tick')(); }
+}
+
+/* ---------- sheets ---------- */
+const sheet = $('#sheet'), scrim = $('#scrim');
+let lastFocus = null;
+function openSheet(kicker, html) {
+  lastFocus = lastFocus || document.activeElement;
+  $('#sheetKicker').textContent = kicker; $('#sheetBody').innerHTML = html; $('#sheetBody').scrollTop = 0;
+  sheet.classList.add('on'); scrim.classList.add('on'); sheet.setAttribute('aria-hidden', 'false');
+  setTimeout(() => $('#sheetClose').focus(), 50);
+}
+function closeSheet() { sheet.classList.remove('on'); scrim.classList.remove('on'); sheet.setAttribute('aria-hidden', 'true'); if (lastFocus) lastFocus.focus(); lastFocus = null; }
+$('#sheetClose').onclick = closeSheet; scrim.onclick = closeSheet;
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheet.classList.contains('on')) closeSheet(); });
+$('#sheetBody').addEventListener('click', e => {
+  const p = e.target.closest('[data-paper]'); if (p) return openPaper(p.dataset.paper);
+  const pe = e.target.closest('[data-person]'); if (pe) return openPerson(pe.dataset.person);
+});
+const extIcon = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" style="margin-left:6px;vertical-align:-1px"><path d="M7 17 17 7M8 7h9v9"/></svg>';
+
+function openPaper(id) {
+  const w = S.works.find(x => x.id === id); if (!w) return;
+  const known = new Set(S.people.map(p => p.id));
+  const groups = S.unis.map(u => ({u, a: w.authors.filter(a => a.unis[0] === u.id)})).filter(g => g.a.length);
+  const others = w.authors.filter(a => !a.unis.length);
+  const arow = (a, c) => { const tag = known.has(a.id) ? 'button' : 'div'; return `<${tag} class="arow" ${tag === 'button' ? `data-person="${esc(a.id)}"` : ''} style="--c:${c}"><i></i><span><b>${esc(a.name)}</b>${a.insts.length ? `<small>${esc(a.insts.join(' · '))}</small>` : ''}</span></${tag}>`; };
+  openSheet('Paper', `
+    <div><h2 id="sheetTitle">${esc(w.title)}</h2><div class="sub">${w.venue ? `<em>${esc(w.venue)}</em> · ` : ''}${w.year || ''}</div></div>
+    <div class="stats"><div><b>${fmt(w.cites)}</b><span>Citations</span></div><div><b>${w.authors.length}</b><span>Authors</span></div><div><b>${groups.length}/${S.unis.length}</b><span>Your universities</span></div></div>
+    ${w.fieldName ? `<div class="sec"><h5>Subject</h5><div class="tags"><span>${esc(w.fieldName)}</span>${w.topic ? `<span>${esc(w.topic)}</span>` : ''}</div></div>` : ''}
+    <div class="links">${w.doi ? `<a class="btn primary" href="${esc(w.doi)}" target="_blank" rel="noopener">Read the paper${extIcon}</a>` : ''}<a class="btn" href="https://openalex.org/works/${esc(w.id)}" target="_blank" rel="noopener">View on OpenAlex${extIcon}</a></div>
+    ${groups.map(g => `<div class="sec"><h5>${esc(g.u.name)} · ${g.a.length}</h5><div class="alist">${g.a.map(a => arow(a, uniColor(g.u.id))).join('')}</div></div>`).join('')}
+    ${others.length ? `<div class="sec"><h5>Other institutions · ${others.length}</h5><div class="alist">${others.map(a => arow(a, 'var(--hair)')).join('')}</div></div>` : ''}`);
+}
+function openPerson(id) {
+  const p = S.people.find(x => x.id === id); if (!p) return;
+  const co = new Map();
+  for (const w of p.works) for (const a of w.authors) if (a.id !== p.id && a.unis.some(u => !p.unis.includes(u))) { const c = co.get(a.id) || {a, n: 0}; c.n++; co.set(a.id, c); }
+  const collab = [...co.values()].sort((x, y) => y.n - x.n).slice(0, 8);
+  const topics = [...p.topics].sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const isAuthor = /^A\d+$/.test(p.id);
+  openSheet('Researcher', `
+    <div><h2 id="sheetTitle">${esc(p.name)}</h2><div class="sub">${esc((p.insts || []).join(' · ') || p.unis.map(u => S.unis[uniIndex(u)].name).join(' · '))}</div></div>
+    <div class="stats"><div><b>${p.count}</b><span>Joint papers</span></div><div><b>${fmt(p.cites)}</b><span>Citations on them</span></div><div><b>${p.first === p.last ? p.last : p.first + '–' + String(p.last).slice(2)}</b><span>Active</span></div></div>
+    <div class="links">${isAuthor ? `<a class="btn primary" href="https://openalex.org/authors/${esc(p.id)}" target="_blank" rel="noopener">Full profile${extIcon}</a>` : ''}<a class="btn" href="https://scholar.google.com/scholar?q=${encodeURIComponent('author:"' + p.name + '"')}" target="_blank" rel="noopener">Search Google Scholar${extIcon}</a></div>
+    ${topics.length ? `<div class="sec"><h5>Works on</h5><div class="tags">${topics.map(([t]) => `<span>${esc(t)}</span>`).join('')}</div></div>` : ''}
+    ${collab.length ? `<div class="sec"><h5>Co-authors at the other universities</h5><div class="alist">${collab.map(({a, n}) => `<button class="arow" data-person="${esc(a.id)}" style="--c:${uniColor(a.unis.find(u => !p.unis.includes(u)) || a.unis[0])}"><i></i><span><b>${esc(a.name)}</b><small>${n} shared ${n === 1 ? 'paper' : 'papers'}</small></span></button>`).join('')}</div></div>` : ''}
+    <div class="sec"><h5>Joint papers · ${p.count}</h5>${p.works.slice().sort((a, b) => b.year - a.year).map(w => `<button class="mini" data-paper="${w.id}"><b>${esc(w.title)}</b><small>${w.venue ? esc(w.venue) + ' · ' : ''}${w.year || ''} · ${fmt(w.cites)} citations</small></button>`).join('')}</div>`);
+}
+
+/* ---------- background: a waterfall of papers in brick bond ---------- */
+const Bg = (() => {
+  const BG_PAPERS = [{"t":"Radiation effects in crystalline ceramics for the immobilization of high-level nuclear waste and plutonium","v":"Journal of materials research/Pratt's guide to venture capital sources","y":1998,"a":["William J. Weber","Rodney Charles Ewing","C. Richard A. Catlow"]},{"t":"Pyruvate kinase M2 activators promote tetramer formation and suppress tumorigenesis","v":"Nature Chemical Biology","y":2012,"a":["Dimitrios Anastasiou","Yimin Yu","William J. Israelsen"]},{"t":"Extensive introgression in a malaria vector species complex revealed by phylogenomics","v":"Science","y":2014,"a":["Michaël C. Fontaine","James B. Pease","Aaron Steele"]},{"t":"Cognitive dysfunction in psychiatric disorders: characteristics, causes and the quest for improved therapy","v":"Nature Reviews Drug Discovery","y":2012,"a":["Mark John Millan","Yves Agid","Martin Brüne"]},{"t":"Extensive transmission of microbes along the gastrointestinal tract","v":"eLife","y":2019,"a":["Thomas Schmidt","Matthew R. Hayward","Luis Pedro Coelho"]},{"t":"Uncovering the true cost of hydrogen production routes using life cycle monetisation","v":"Applied Energy","y":2020,"a":["Amjad Al-Qahtani","Brett Parkinson","Klaus Hellgardt"]},{"t":"A Reliable Gyroscope-Based Gait-Phase Detection Sensor Embedded in a Shoe Insole","v":"IEEE Sensors Journal","y":2004,"a":["Ion P. I. Pappas","Thierry Keller","Sabine Mangold"]},{"t":"Coherence Properties of Individual Femtosecond Pulses of an X-Ray Free-Electron Laser","v":"Physical Review Letters","y":2011,"a":["Ivan A. Vartanyants","Andrej Singer","Adrian P. Mancuso⋈"]},{"t":"Measurement-Induced Phase Transitions in the Dynamics of Entanglement","v":"Physical Review X","y":2019,"a":["Brian J. Skinner","Jonathan Ruhman","Adam Nahum"]},{"t":"Global stocks and capacity of mineral-associated soil organic carbon","v":"Nature Communications","y":2022,"a":["Katerina Georgiou","Robert B. Jackson","Olga Vindušková"]},{"t":"The global burden of women’s cancers: a grand challenge in global health","v":"The Lancet","y":2016,"a":["Ophira Ginsburg","Freddie Bray","Michel P. Coleman"]},{"t":"Calculation of partial melting equilibria in the system Na 2 O–CaO–K 2 O–FeO–MgO–Al 2 O 3 –SiO 2 –H 2 O (NCKFMASH)","v":"Journal of Metamorphic Geology","y":2001,"a":["Richard William White","Roger Powell","Tim J. B. Holland"]},{"t":"Application of large language models in medicine","v":"Nature Reviews Bioengineering","y":2025,"a":["Fenglin Liu","Hongjian Zhou","Boyang Gu"]},{"t":"Pathogens and insect herbivores drive rainforest plant diversity and composition","v":"Nature","y":2014,"a":["Robert Bagchi","Rachel E. Gallery","Sofia Gripenberg"]},{"t":"Sedimentary basin formation with finite extension rates","v":"Earth and Planetary Science Letters","y":1980,"a":["Gary T. Jarvis","Dan Peter McKenzie"]},{"t":"The Genetic Landscape of Diamond-Blackfan Anemia","v":"The American Journal of Human Genetics","y":2018,"a":["Jacob C. Ulirsch","Jeffrey M. Verboon","Shideh Kazerounian"]},{"t":"Statistical validation of image segmentation quality based on a spatial overlap index1","v":"Academic Radiology","y":2004,"a":["Kelly H. Zou","Simon Keith Warfield","Aditya Bharatha"]},{"t":"Are subordinates always stressed? a comparative analysis of rank differences in cortisol levels among primates","v":"Hormones and Behavior","y":2003,"a":["David Howard Abbott","Eric Barrington Keverne","Fred B. Bercovitch"]},{"t":"Modern quantum chemistry with [Open]Molcas","v":"The Journal of Chemical Physics","y":2020,"a":["Francesco Aquilante","Jochen Autschbach","Alberto Baiardi"]},{"t":"Transgenic Mice for Intersectional Targeting of Neural Sensors and Effectors with High Specificity and Performance","v":"Neuron","y":2015,"a":["Linda Madisen","Aleena R. Garner","Daisuke Shimaoka"]},{"t":"Recent variability of the solar spectral irradiance and its impact on climate modelling","v":"Atmospheric chemistry and physics","y":2013,"a":["I. Ermolli","Katja Matthes","Thierry Dudok de Wit"]},{"t":"Short RNAs Are Transcribed from Repressed Polycomb Target Genes and Interact with Polycomb Repressive Complex-2","v":"Molecular Cell","y":2010,"a":["Aditi Kanhere","Keijo M. Viiri","Carla C. Araújo"]},{"t":"Is public R&D a complement or substitute for private R&D? A review of the econometric evidence","v":"Research Policy","y":2000,"a":["Paul A. David","Bronwyn H. Hall","Andrew A. Toole"]},{"t":"The archistriatum of the pigeon: Organization of afferent and efferent connections","v":"Brain Research","y":1971,"a":["Hans Zeier","Harvey J. Karten"]},{"t":"Seismic behaviour of tunnels: From experiments to analysis","v":"Tunnelling and Underground Space Technology","y":2020,"a":["Grigorios Tsinidis","Filomena de Silva","Ioannis Anastasopoulos"]},{"t":"The relation between different dimensions of alcohol consumption and burden of disease: an overview","v":"Addiction","y":2010,"a":["Jürgen T. Rehm","Dolly O. Baliunas","Guilherme Luiz Guimaraes Borges"]},{"t":"Recent trends and drivers of regional sources and sinks of carbon dioxide","v":"Biogeosciences","y":2015,"a":["Stephen A. Sitch","Pierre Friedlingstein","Nicolas Gruber"]},{"t":"Mutation of FOXL2 in Granulosa-Cell Tumors of the Ovary","v":"New England Journal of Medicine","y":2009,"a":["Sohrab P. Shah","Martin Köbel","Janine Senz"]},{"t":"A Machine Learning Approach to Ranging Error Mitigation for UWB Localization","v":"IEEE Transactions on Communications","y":2012,"a":["Henk Wymeersch","Stefano Maranò","Wesley M. Gifford"]},{"t":"A manifesto for reproducible science","v":"Nature Human Behaviour","y":2017,"a":["Marcus Robert Munafo","Brian A. Nosek","Dorothy Bishop"]},{"t":"From hype to reality: data science enabling personalized medicine","v":"BMC Medicine","y":2018,"a":["Holger Fröhlich","Rudi Balling","Niko Beerenwinkel"]},{"t":"Sotagliflozin in Patients with Diabetes and Chronic Kidney Disease","v":"New England Journal of Medicine","y":2020,"a":["Deepak L. Bhatt","Michael J. Szarek","Bertram Pitt"]},{"t":"Prediction models for cardiovascular disease risk in the general population: systematic review","v":"BMJ","y":2016,"a":["Johanna AAG Damen","Lotty Hooft","Ewoud Schuit"]},{"t":"FIGO staging of endometrial cancer: 2023","v":"International Journal of Gynecology & Obstetrics","y":2023,"a":["Jonathan S. Berek","Xavier Matías‐Guiu","Carien L. Creutzberg"]},{"t":"Scientists’ warning to humanity: microorganisms and climate change","v":"Nature Reviews Microbiology","y":2019,"a":["Ricardo Cavicchioli","William J. Ripple","Kenneth Nigel Timmis"]},{"t":"Multimodal population brain imaging in the UK Biobank prospective epidemiological study","v":"Nature Neuroscience","y":2016,"a":["Karla L. Miller","Fidel Alfaro‐Almagro","Neal K. Bangerter"]},{"t":"Community-led, integrated, reproducible multi-omics with anvi’o","v":"Nature Microbiology","y":2020,"a":["A. Murat Eren","Evan Kiefl","Alon Shaiber"]},{"t":"The ERP Revolution: Surviving vs. Thriving","v":"Information Systems Frontiers","y":2000,"a":["Jeanne W. Ross","Michael R. Vitale"]},{"t":"Ventral hippocampal lesions affect anxiety but not spatial learning","v":"Behavioural Brain Research","y":2003,"a":["David M. Bannerman","Matthew S. Grubb","Robert M. J. Deacon"]},{"t":"Marine20—The Marine Radiocarbon Age Calibration Curve (0–55,000 cal BP)","v":"Radiocarbon","y":2020,"a":["Timothy Heaton","Peter Köhler","Martin Butzin"]},{"t":"Capacity shortfalls hinder the performance of marine protected areas globally","v":"Nature","y":2017,"a":["David Gill","Michael B. Mascia","Gabby N. Ahmadia"]},{"t":"SEVEN-YEARWILKINSON MICROWAVE ANISOTROPY PROBE(WMAP) OBSERVATIONS: COSMOLOGICAL INTERPRETATION","v":"The Astrophysical Journal Supplement Series","y":2011,"a":["Eiichiro Komatsu","Kendrick M. Smith","Jo Dunkley"]},{"t":"HRS/EHRA Expert Consensus Statement on the State of Genetic Testing for the Channelopathies and Cardiomyopathies","v":"Heart Rhythm","y":2011,"a":["Michael John Ackerman","Silvia Giuliana Priori","Stephan Willems"]},{"t":"Sequentielle Transformationen in der Organischen Chemie eine Synthesestrategie mit Zukunft","v":"Angewandte Chemie","y":1993,"a":["Lutz Friedjan Tietze","Uwe Beifuß"]},{"t":"Predictive Value of the sFlt-1:PlGF Ratio in Women with Suspected Preeclampsia","v":"New England Journal of Medicine","y":2016,"a":["Harald Zeisler","Elisa Llurba","Frédéric Chantraine"]},{"t":"Accurate prediction of protein structures and interactions using a three-track neural network","v":"Science","y":2021,"a":["Minkyung Baek","Frank DiMaio","Ivan V. Anishchenko"]},{"t":"A high-resolution HLA and SNP haplotype map for disease association studies in the extended human MHC","v":"Nature Genetics","y":2006,"a":["Paul I. W. de Bakker","Gil McVean","Pardis C. Sabeti"]},{"t":"Workplace mental health: developing an integrated intervention approach","v":"BMC Psychiatry","y":2014,"a":["Anthony Daniel LaMontagne","Angela J. Martin","Kathryn M. Page"]}];
+  const cv = $('#bg'), ctx = cv.getContext('2d');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  let W = 0, H = 0, dpr = 1, cw = 0, ch = 0, gap = 0, sprites = [], items = BG_PAPERS.slice(), offset = 0, last = 0, mx = 0, tmx = 0, built = false;
+  const hash = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return (h ^ (h >>> 16)) >>> 0; };
+  const tok = () => { const s = getComputedStyle(document.documentElement); const g = k => s.getPropertyValue(k).trim(); return {paper: g('--paper'), ink: g('--paper-ink'), mute: g('--paper-mute'), rule: g('--paper-rule'), dark: matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark', u: [g('--u1'), g('--u2'), g('--u3'), g('--u4')]}; };
+  function wrap(g, text, maxW, maxLines) {
+    const words = text.split(' '), lines = []; let cur = '';
+    for (const w of words) { const t = cur ? cur + ' ' + w : w; if (g.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; if (lines.length === maxLines) break; } else cur = t; }
+    if (lines.length < maxLines && cur) lines.push(cur);
+    if (lines.length === maxLines && words.join(' ') !== lines.join(' ')) lines[maxLines - 1] = lines[maxLines - 1].replace(/\s*\S+$/, '') + '…';
+    return lines;
+  }
+  function sprite(item, k, t) {
+    const pad = 22, c = document.createElement('canvas'); c.width = (cw + pad * 2) * dpr; c.height = (ch + pad * 2) * dpr;
+    const g = c.getContext('2d'); g.scale(dpr, dpr); g.translate(pad, pad);
+    g.shadowColor = t.dark ? 'rgba(0,0,0,.55)' : 'rgba(30,40,60,.13)'; g.shadowBlur = 18; g.shadowOffsetY = 7;
+    g.fillStyle = t.paper; g.beginPath(); g.roundRect(0, 0, cw, ch, 3); g.fill(); g.shadowColor = 'transparent';
+    const s = cw / 200, m = 15 * s, iw = cw - m * 2; let y = m + 4 * s;
+    g.fillStyle = t.ink; g.globalAlpha = .55; g.font = `500 ${6.4 * s}px "Geist Mono", ui-monospace, monospace`;
+    const venue = (item.v || 'Preprint').toUpperCase(); g.fillText(wrap(g, venue, iw * .75, 1)[0], m, y);
+    g.textAlign = 'right'; g.fillText(String(item.y || ''), cw - m, y); g.textAlign = 'left'; g.globalAlpha = 1;
+    y += 5 * s; g.fillStyle = t.rule; g.fillRect(m, y, iw, Math.max(.6, .8 * s)); y += 13 * s;
+    g.fillStyle = t.ink; g.font = `500 ${12.2 * s}px "Newsreader", Georgia, serif`;
+    for (const l of wrap(g, item.t, iw, 4)) { g.fillText(l, m, y); y += 14.2 * s; }
+    y += 2 * s; g.globalAlpha = .62; g.font = `400 ${6.6 * s}px "Geist", system-ui, sans-serif`;
+    g.fillText(wrap(g, (item.a || []).join(', '), iw, 1)[0] || '', m, y); g.globalAlpha = 1; y += 11 * s;
+    const bar = (x, yy, w) => { g.fillStyle = t.mute; g.beginPath(); g.roundRect(x, yy, w, 2.6 * s, 1.3 * s); g.fill(); };
+    const r = n => (hash(k, n) % 1000) / 1000;
+    g.fillStyle = t.ink; g.globalAlpha = .7; g.font = `600 ${6 * s}px "Geist", system-ui, sans-serif`; g.fillText('Abstract', m, y); g.globalAlpha = 1; y += 6 * s;
+    for (let i = 0; i < 4; i++) { bar(m, y, i === 3 ? iw * (.35 + r(i) * .4) : iw); y += 5.8 * s; }
+    y += 5 * s; const colW = (iw - 8 * s) / 2, kind = hash(k, 99) % 3;
+    for (let col = 0; col < 2; col++) {
+      const x = m + col * (colW + 8 * s); let yy = y;
+      if (kind === 1 && col === 1) { // a small figure
+        const fh = 46 * s; g.strokeStyle = t.rule; g.lineWidth = .8 * s; g.strokeRect(x, yy, colW, fh);
+        g.strokeStyle = t.u[k % 4]; g.globalAlpha = .75; g.lineWidth = 1.2 * s; g.beginPath();
+        for (let i = 0; i <= 12; i++) { const px = x + 4 * s + (colW - 8 * s) * i / 12, py = yy + fh - 6 * s - (fh - 14 * s) * (.15 + .7 * (i / 12) ** (.6 + r(7)) + (r(20 + i) - .5) * .12); i ? g.lineTo(px, py) : g.moveTo(px, py); }
+        g.stroke(); g.globalAlpha = 1; yy += fh + 7 * s;
+      } else if (kind === 2 && col === 0) { // a small table
+        g.fillStyle = t.rule; for (let i = 0; i < 6; i++) { g.fillRect(x, yy + i * 7 * s, colW, i === 0 || i === 5 ? .9 * s : .5 * s); }
+        for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) bar(x + j * colW / 3 + 2 * s, yy + i * 7 * s + 2.4 * s, colW / 3 - 7 * s);
+        yy += 42 * s;
+      }
+      while (yy < ch - m - 2 * s) { bar(x, yy, colW * (r(yy | 0) > .86 ? .5 + r(col + yy) * .4 : 1)); yy += 5.8 * s; }
+    }
+    return c;
+  }
+  function build() {
+    const t = tok();
+    sprites = items.slice(0, 40).map((it, i) => sprite(it, i, t)); built = true;
+  }
+  function resize() {
+    dpr = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+    cv.width = W * dpr; cv.height = H * dpr;
+    cw = W < 600 ? 132 : W < 1100 ? 168 : 196; ch = Math.round(cw * 1.32); gap = Math.round(cw * .1);
+    build(); if (reduce.matches) draw(0);
+  }
+  function draw(now) {
+    const dt = last ? Math.min(64, now - last) : 16; last = now;
+    if (!reduce.matches) offset += dt * 0.016 * (cw / 196) * 1.0;
+    mx += (tmx - mx) * .04;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    if (!sprites.length) return;
+    const colW = cw + gap, rowH = ch + gap, pad = 22, shift = Math.floor(offset / rowH), frac = offset - shift * rowH;
+    const cols = Math.ceil(W / colW) + 2, x0 = (W - cols * colW) / 2 + mx;
+    for (let r = -1; r * rowH < H + rowH; r++) {
+      const L = r - shift, y = r * rowH + frac - gap;
+      const bx = (L & 1) ? colW / 2 : 0;
+      for (let c = -1; c < cols; c++) {
+        const sp = sprites[hash(L, c) % sprites.length];
+        ctx.drawImage(sp, x0 + c * colW + bx - pad, y - pad, cw + pad * 2, ch + pad * 2);
+      }
+    }
+  }
+  function loop(now) { draw(now); if (!reduce.matches) requestAnimationFrame(loop); }
+  addEventListener('resize', debounce(resize, 120));
+  addEventListener('pointermove', e => { tmx = (e.clientX / innerWidth - .5) * -18; });
+  const rethemer = () => { build(); if (reduce.matches) draw(0); };
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', rethemer);
+  new MutationObserver(rethemer).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+  resize(); requestAnimationFrame(loop);
+  document.fonts && document.fonts.ready.then(() => { build(); if (reduce.matches) draw(0); });
+  return {
+    feed(works) { // blend the current results into the falling papers
+      if (!works.length) return;
+      const fresh = works.slice(0, 24).map(w => ({t: w.title, v: w.venue, y: w.year, a: w.authors.slice(0, 3).map(a => a.name)}));
+      items = fresh.concat(BG_PAPERS).slice(0, 40); build();
+    }
+  };
+})();
+
+/* ---------- boot ---------- */
+(async function boot() {
+  renderTries(); renderChips();
+  const fromHash = (location.hash || '').slice(1).split('-').filter(x => /^I\d+$/.test(x));
+  const live = await Live.available();
+  S.src = live ? Live : (await Sample.available()) ? Sample : Live;
+  const src = $('#src'); src.dataset.mode = S.src.mode;
+  $('#srcText').innerHTML = S.src.mode === 'live' ? 'Live<span class="long"> · OpenAlex</span>' : 'Sample data<span class="long"> · 8 universities</span>';
+  if (S.src.mode === 'sample') {
+    const n = $('#sampleNote'); n.hidden = false;
+    n.innerHTML = `<b>You’re viewing a saved sample.</b> This preview can’t reach the live paper database, so it searches the ${fmt(Sample.d.works.length)} most-cited joint papers between 8 universities (saved ${esc(Sample.d.built)}). Open the app outside the preview to search any university in the world.`;
+  }
+  let ids = fromHash.length >= 2 ? fromHash : TRIES[0];
+  const names = new Map(KNOWN.map(k => [k.id, k.name]));
+  if (S.src.mode === 'sample') ids = ids.filter(id => Sample.d.unis.includes(id));
+  if (ids.length < 2) ids = TRIES[0];
+  const missing = ids.filter(id => !names.has(id));
+  if (missing.length && S.src.mode === 'live') {
+    try { const d = await getJSON(`${API}/institutions?filter=openalex:${missing.join('|')}&select=id,display_name`); d.results.forEach(r => names.set(short(r.id), r.display_name)); } catch {}
+  }
+  S.unis = ids.slice(0, 5).map(id => ({id, name: names.get(id) || id, hint: ''}));
+  renderChips(); run();
+})();
+</script>
+
+</body>
+</html>
