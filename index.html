@@ -244,6 +244,7 @@ h1{margin:0;font-family:var(--font-paper);font-weight:500;font-size:clamp(36px,6
 .sec h5{margin:0 0 8px;font-weight:600;font-size:13.5px;color:var(--ink)}
 .sec h5 span{font-weight:400;color:var(--ink-3)}
 .sec p{margin:0;color:var(--ink-2);font-size:14px}
+#pProfile{display:grid;gap:22px}
 .sec .src-note{font-size:12.5px;color:var(--ink-3);margin-top:6px}
 .facts-list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
 .facts-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;font-size:14px;align-items:baseline}
@@ -392,7 +393,8 @@ async function copy(text, label = 'Copied') {
 const UNIT_RE = /\b(lab|labs|laborator(y|ies)|group|unit|cent(re|er)|institute|institut|programme|program|initiative|observatory|clinic)\b/i;
 const DEPT_RE = /\b(department|dept|school|faculty|division|section)\b/i;
 const UNI_RE = /univers|eth z[uü]rich|polytechn|institute of technology|imperial college|college london|^mit$|^ucl$/i;
-const trimUni = s => s.replace(/\s+(at\s+)?(the\s+)?(univers|eth z|imperial college|massachusetts inst).*$/i, '').replace(/^the\s+/i, '').trim();
+const tidy = s => s.replace(/\s*[\[(].*$/, '').replace(/^[a-z]\s+(?=[A-Z])/, '').replace(/^[A-Z][A-Za-z-]{1,8}\s+[-–]\s+/, '').trim();
+const trimUni = s => tidy(s).replace(/\s+(at\s+)?(the\s+)?(univers|eth z|imperial college|massachusetts inst).*$/i, '').replace(/^the\s+/i, '').trim();
 function parseAff(raw) {
   const out = {group: null, dept: null};
   for (let part of String(raw).split(/[,;]/)) {
@@ -818,10 +820,11 @@ function buildPeople(works) {
   return [...m.values()].map(p => ({...p, emails: [...p.emails], unis: [...p.unis].sort((a, b) => uniIndex(a) - uniIndex(b)), count: p.works.length, topTopic: topN(p.topics, 1)[0]?.[0] || ''}))
     .sort((a, b) => b.count - a.count || b.last - a.last || b.cites - a.cites);
 }
+const company = n => String(n).replace(/\s*\([A-Z][A-Za-z .]+\)$/, '');
 const industryOf = p => {
   const fund = [...p.funders.values()].filter(f => S.companyRors.has(f.ror)).map(f => [f.name, f.n]);
   const m = new Map(topN(p.companies, 6)); fund.forEach(([n, c]) => m.set(n, Math.max(m.get(n) || 0, c)));
-  return [...m].sort((a, b) => b[1] - a[1]).map(([n]) => n.replace(/\s*\((United States|United Kingdom|Switzerland|Germany|China|Canada|Japan|France|Israel|India|Netherlands)\)$/, ''));
+  const out = new Map(); [...m].sort((a, b) => b[1] - a[1]).forEach(([n, c]) => { const k = company(n); if (!out.has(k)) out.set(k, c); }); return [...out.keys()];
 };
 const groupOf = p => { const g = topN(p.groups, 1)[0], d = topN(p.depts, 1)[0]; return [g && g[0], d && d[0]].filter(Boolean); };
 function rankPeople(list) {
@@ -834,7 +837,8 @@ function renderAll() { renderSummary(); renderControls(); renderView(); }
 const andList = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
 function qualifiers(r) {
   const y = effYFrom(S);
-  return [...S.topics.map(t => 'on ' + t.name), S.q ? `mentioning “${S.q}”` : null, S.field && r ? 'in ' + ((r.fields.find(f => f.id === S.field) || {}).name || '') : null, y ? 'since ' + y : null].filter(Boolean);
+  const what = [S.topics.length ? 'on ' + andList(S.topics.map(t => t.name)) : null, S.q ? (S.mode === 'sup' ? `on “${S.q}”` : `mentioning “${S.q}”`) : null].filter(Boolean).join(' and ');
+  return [what, S.field && r ? 'in ' + ((r.fields.find(f => f.id === S.field) || {}).name || '') : null, y ? 'since ' + y : null].filter(Boolean).join(' ');
 }
 function renderSummary() {
   const el = $('#summary'), r = S.res, sup = S.mode === 'sup';
@@ -844,13 +848,13 @@ function renderSummary() {
   if (sup) {
     const n = S.people.length;
     total = S.loading || !r ? '—' : fmt(n);
-    what = `${n === 1 ? 'researcher' : 'researchers'} publishing ${esc(andList(qualifiers(r)))}`;
-    if (r) what += `, found in ${S.works.length < r.total ? 'the top ' + fmt(S.works.length) + ' of ' : ''}${plural(r.total, 'paper')}`;
+    what = `${n === 1 ? 'researcher' : 'researchers'} at ${esc(andList(S.unis.map(u => shortName(u.name))))} publishing ${esc(qualifiers(r))}`;
+    if (r) what += `, found in ${S.works.length < r.total ? 'the top ' + fmt(S.works.length) + ' of ' : ''}${plural(r.total, 'matching paper')}`;
   } else {
     total = S.loading || !r ? '—' : fmt(r.total);
     const noun = r && r.total === 1 ? 'paper' : 'papers';
     what = S.unis.length === 1 ? `${noun} from ${esc(shortName(S.unis[0].name))}` : S.unis.length === 2 ? `joint ${noun} with authors from both` : `${noun} with authors from all ${S.unis.length}`;
-    const quals = qualifiers(r); if (quals.length) what += ' ' + esc(andList(quals));
+    const quals = qualifiers(r); if (quals) what += ' ' + esc(quals);
     if (r && r.hiddenBig && !S.big) what += `. ${fmt(r.hiddenBig)} more have over 50 authors, usually large consortia. <button id="showBig">Include them</button>`;
   }
   if (r && r.approx && S.src.mode === 'sample') what += ', in this sample';
@@ -1092,7 +1096,7 @@ function openPaper(id) {
     <div class="links">${w.doi ? extLink(w.doi, 'Read the paper', true) : ''}${extLink('https://openalex.org/works/' + w.id, 'OpenAlex record')}<button class="btn" data-copy="${esc(w.title + (w.doi ? ' ' + w.doi : ''))}" data-label="Reference copied">Copy reference</button></div>
     ${live ? `<div class="sec"><h5>Abstract</h5><div id="abs"><div class="sk line"></div><div class="sk line"></div><div class="sk line" style="width:60%"></div></div></div>` : ''}
     ${industry.length || w.funders.length ? `<div class="sec"><h5>Industry and funding</h5><ul class="facts-list">
-      ${w.companies.map(c => `<li><b>${esc(c)}</b><span>Company co-author</span></li>`).join('')}
+      ${w.companies.map(c => `<li><b>${esc(company(c))}</b><span>Company co-author</span></li>`).join('')}
       ${w.funders.map(f => `<li><b>${esc(f.name)}</b><span>${S.companyRors.has(f.ror) ? 'Company funder' : 'Funder'}</span></li>`).join('')}</ul></div>` : ''}
     ${w.topic ? `<div class="sec"><h5>Topic</h5><div class="tags"><span>${esc(w.fieldName)}</span><span>${esc(w.topic)}</span></div></div>` : ''}
     ${groups.map(g => `<div class="sec"><h5>${esc(g.u.name)} <span>${g.a.length}</span></h5><div class="alist">${g.a.map(a => arow(a, uniColor(g.u.id))).join('')}</div></div>`).join('')}
@@ -1121,7 +1125,7 @@ function profileHTML(p, pr) {
       ? `<ul class="facts-list">${groups.map(g => `<li><b>${esc(g)}</b><span>Group or unit</span></li>`).join('')}${depts.map(d => `<li><b>${esc(d)}</b><span>Department</span></li>`).join('')}</ul>`
       : placeholder || '<p>No group or department is named in their affiliations.</p>'}<p class="src-note">From the affiliations printed on ${scope}.</p></div>
     <div class="sec"><h5>Industry ties</h5>${companies.length || compFunders.length
-      ? `<ul class="facts-list">${companies.map(([c, n]) => `<li><b>${esc(c)}</b><span>Co-authored ${plural(n, 'paper')}</span></li>`).join('')}${compFunders.map(([c, n]) => `<li><b>${esc(c)}</b><span>Funded ${plural(n, 'paper')}</span></li>`).join('')}</ul>`
+      ? `<ul class="facts-list">${companies.map(([c, n]) => `<li><b>${esc(company(c))}</b><span>Co-authored ${plural(n, 'paper')}</span></li>`).join('')}${compFunders.map(([c, n]) => `<li><b>${esc(c)}</b><span>Funded ${plural(n, 'paper')}</span></li>`).join('')}</ul>`
       : placeholder || `<p>No company co-authors or company funding on ${scope}.</p>`}</div>
     ${funders.length ? `<div class="sec"><h5>Other funding</h5><ul class="facts-list">${funders.map(([f, n]) => `<li><b>${esc(f)}</b><span>${plural(n, 'paper')}</span></li>`).join('')}</ul></div>` : ''}
     ${pr && pr.recent.length ? `<div class="sec"><h5>Their latest papers</h5>${pr.recent.map(miniLink).join('')}</div>` : ''}`;
