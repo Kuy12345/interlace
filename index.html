@@ -318,7 +318,7 @@ button.arow:hover{background:var(--hair-2)}
       Interlace
     </div>
     <button class="tb glass" id="savedBtn" type="button">Saved <b id="savedN">0</b></button>
-    <div class="tb glass" id="src" data-mode="checking"><i></i><span id="srcText">Connecting</span></div>
+    <button class="tb glass" id="src" type="button" data-mode="checking" title="Data connection"><i></i><span id="srcText">Connecting</span></button>
   </header>
 
   <section class="hero">
@@ -439,11 +439,29 @@ const shortName = n => (KNOWN.find(k => k.name === n) || {}).short || String(n).
 
 /* ---------- data sources ---------- */
 const API = 'https://api.openalex.org';
-async function getJSON(url, ms = 25000) {
-  const c = new AbortController(); const t = setTimeout(() => c.abort(), ms);
-  try { const r = await fetch(url, {signal: c.signal}); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
-  finally { clearTimeout(t); }
+/* A free OpenAlex key gives each person their own daily allowance. It stays in this browser only. */
+let apiKey = store.get('interlace.key', '');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function getJSON(url, ms = 25000, tries = 3) {
+  if (apiKey && url.startsWith(API)) url += (url.includes('?') ? '&' : '?') + 'api_key=' + encodeURIComponent(apiKey);
+  for (let i = 0; ; i++) {
+    const c = new AbortController(); const t = setTimeout(() => c.abort(), ms);
+    try {
+      const r = await fetch(url, {signal: c.signal});
+      if (r.ok) return await r.json();
+      let msg = ''; try { const b = await r.json(); msg = b.message || b.error || ''; } catch {}
+      const err = Object.assign(new Error(msg || 'HTTP ' + r.status), {status: r.status});
+      // busy or briefly over the limit: wait and try again
+      if ((r.status === 429 || r.status >= 500) && i < tries - 1) { await sleep(Math.min(5000, (+r.headers.get('Retry-After') || 1.5 * (i + 1)) * 1000)); continue; }
+      throw err;
+    } catch (e) {
+      if (e.status) throw e;
+      if (i < tries - 1 && e.name !== 'AbortError') { await sleep(1200 * (i + 1)); continue; }
+      throw e;
+    } finally { clearTimeout(t); }
+  }
 }
+const needsKey = e => e && (e.status === 401 || e.status === 403 || e.status === 429 || /api key|limit|budget|credit/i.test(e.message || ''));
 const sortKey = s => s.mode === 'sup' ? (s.q ? 'relevance' : 'cited') : s.sort === 'relevance' && !s.q ? 'cited' : s.sort !== 'auto' ? s.sort : s.q ? 'relevance' : 'cited';
 const effYFrom = s => s.yFrom != null ? s.yFrom : s.mode === 'sup' ? (S.src && S.src.mode === 'sample' ? YEAR - 12 : YEAR - 5) : 0;
 
@@ -452,7 +470,7 @@ const Live = {
   async available() {
     for (const ms of [10000, 15000]) { // retry once: slow campus networks often fail the first handshake
       try { await getJSON(API + '/works?per_page=1&select=id', ms); this.lastError = null; return true; }
-      catch (e) { this.lastError = e.name === 'AbortError' ? 'the request timed out' : /HTTP/.test(e.message) ? 'it replied with ' + e.message : 'your browser or network blocked the request'; }
+      catch (e) { this.lastErr = e; this.lastError = e.name === 'AbortError' ? 'the request timed out' : /HTTP/.test(e.message) ? 'it replied with ' + e.message : 'your browser or network blocked the request'; }
     }
     return false;
   },
@@ -487,8 +505,8 @@ const Live = {
     const [w, w2, fg, yg, bg] = await Promise.all([
       getJSON(url(1)),
       sup ? getJSON(url(2)).catch(() => ({results: []})) : null, // two pages give a fuller picture of who is active
-      getJSON(`${API}/works?filter=${this.filter(s, {noField: true})}${q}&group_by=primary_topic.field.id`),
-      getJSON(`${API}/works?filter=${this.filter(s, {noYears: true})}${q}&group_by=publication_year`),
+      getJSON(`${API}/works?filter=${this.filter(s, {noField: true})}${q}&group_by=primary_topic.field.id`).catch(() => ({group_by: []})),
+      getJSON(`${API}/works?filter=${this.filter(s, {noYears: true})}${q}&group_by=publication_year`).catch(() => ({group_by: []})),
       s.big || sup ? null : getJSON(`${API}/works?filter=${this.filter(s, {big: 'only'})}${q}&per_page=1&select=id`).catch(() => null)
     ]);
     const results = w.results.concat(w2 ? w2.results : []);
@@ -849,7 +867,14 @@ function qualifiers(r) {
 function renderSummary() {
   const el = $('#summary'), r = S.res, sup = S.mode === 'sup';
   const line = S.unis.map(u => `<span class="u" style="--c:${uniColor(u.id)}"><i></i>${esc(u.name)}</span>`).join('');
-  if (S.err) { el.innerHTML = `<div><div class="pairline">${line}</div><div class="count-sub" style="margin-top:0"><b style="color:var(--ink)">The paper database didn’t respond.</b> Check your connection, then <button id="retry">try again</button>.</div></div>`; return; }
+  if (S.err) {
+    const k = needsKey(S.err);
+    el.innerHTML = `<div style="min-width:0"><div class="pairline">${line}</div><div class="count-sub" style="margin-top:0">${k
+      ? `<b style="color:var(--ink)">${apiKey ? 'Your OpenAlex key was refused or has used today’s allowance.' : 'The paper database has hit its limit for visitors without a key.'}</b> ${apiKey ? 'Check the key, or wait until tomorrow.' : 'A free OpenAlex key gives you your own daily allowance, enough for thousands of searches.'} <button id="openKey">${apiKey ? 'Check your key' : 'Add a free key'}</button> or <button id="retry">try again</button>.`
+      : `<b style="color:var(--ink)">The paper database didn’t respond.</b> Check your connection, then <button id="retry">try again</button>.`}
+      <span style="display:block;margin-top:6px;font-size:12.5px;color:var(--ink-3)">Details: ${esc(S.err.status ? 'HTTP ' + S.err.status + ', ' : '')}${esc(S.err.name === 'AbortError' ? 'the request timed out' : S.err.message || 'no response')}</span></div></div>`;
+    return;
+  }
   let total, what;
   if (sup) {
     const n = S.people.length;
@@ -916,7 +941,7 @@ $('#controls').addEventListener('change', e => {
   else return;
   run();
 });
-$('#summary').addEventListener('click', e => { if (e.target.id === 'retry') run(); if (e.target.id === 'showBig') { S.big = true; run(); } });
+$('#summary').addEventListener('click', e => { if (e.target.id === 'openKey') return openKey(); if (e.target.id === 'retry') run(); if (e.target.id === 'showBig') { S.big = true; run(); } });
 
 function renderView() {
   const el = $('#view'), sup = S.mode === 'sup';
@@ -1235,7 +1260,35 @@ function openSaved() {
       <button class="btn" data-unsave="${esc(x.id)}">Remove</button></div>`).join('')}</div>` : '<div class="sec"><p>Open a researcher and press Save to keep them here with their contact details.</p></div>'}`);
 }
 $('#savedBtn').addEventListener('click', openSaved);
+function openKey() {
+  openSheet('Data connection', `
+    <div><h2 id="sheetTitle">Your OpenAlex key</h2><div class="sub">Interlace reads every paper from OpenAlex, a free and open research database. Visitors without a key share a small daily allowance. Your own free key gives you about $1 of searches a day, which is thousands of searches.</div></div>
+    <div class="sec draft"><h5>API key</h5>
+      <div class="row"><input id="keyIn" type="text" autocomplete="off" spellcheck="false" placeholder="Paste your key" value="${esc(apiKey)}" style="font-family:var(--font-mono)"></div>
+      <div class="links"><button class="btn primary" id="keySave">Save and reconnect</button>${apiKey ? '<button class="btn" id="keyDel">Remove key</button>' : ''}<a class="btn" href="https://openalex.org/settings/api-key" target="_blank" rel="noopener">Get a free key${ext}</a></div>
+      <p class="src-note">Sign in at openalex.org, create a key and paste it here. It’s saved in this browser only and sent only to OpenAlex.</p></div>
+    <div class="sec"><h5>Status</h5><p id="keyStatus">${S.src && S.src.mode === 'live' ? 'Connected to live data' : 'Using saved sample data'}${apiKey ? ', with your key.' : ', without a key.'}</p></div>`);
+}
+$('#src').addEventListener('click', openKey);
+sheet.addEventListener('click', async e => {
+  if (e.target.id === 'keyDel') { apiKey = ''; store.set('interlace.key', ''); toast('Key removed'); openKey(); return; }
+  if (e.target.id !== 'keySave') return;
+  const v = $('#keyIn').value.trim();
+  e.target.textContent = 'Checking…'; e.target.disabled = true;
+  const prev = apiKey; apiKey = v;
+  try {
+    await getJSON(API + '/works?per_page=1&select=id', 12000, 1);
+    store.set('interlace.key', v);
+    S.src = Live; $('#src').dataset.mode = 'live'; $('#srcText').innerHTML = 'Live<span class="long"> data</span>'; $('#sampleNote').hidden = true;
+    toast(v ? 'Key saved. Reconnected.' : 'Reconnected'); closeSheet(); run();
+  } catch (err) {
+    apiKey = prev;
+    $('#keyStatus').textContent = 'That didn’t work: ' + String(err.message || 'no response').split(/\.\s/)[0].replace(/\.$/, '') + '. Check the key and try again.';
+    e.target.textContent = 'Save and reconnect'; e.target.disabled = false;
+  }
+});
 $('#sampleNote').addEventListener('click', async e => {
+  if (e.target.id === 'openKey2') return openKey();
   if (e.target.id !== 'retryLive') return;
   e.target.textContent = 'Connecting…'; e.target.disabled = true;
   if (await Live.available()) {
@@ -1345,6 +1398,8 @@ const Bg = (() => {
     const preview = /claude\.ai|claudeusercontent|anthropic/.test(location.hostname) || location.protocol === 'file:';
     n.innerHTML = preview
       ? `<b>This preview uses saved data.</b> It can’t reach the live paper database, so it searches ${fmt(Sample.d.works.length)} highly cited papers from 8 universities. Open the published site to search every university with emails, groups and industry ties.`
+      : needsKey(Live.lastErr)
+      ? `<b>The live paper database has hit its limit for visitors without a key</b>, so you’re seeing saved sample data. A free OpenAlex key gives you your own daily allowance. <button class="linkbtn" id="openKey2" style="margin:0">Add a free key</button>`
       : `<b>Couldn’t reach the live paper database</b> (${esc(Live.lastError || 'no response')}), so you’re seeing saved sample data. Ad-blockers, VPNs and some campus networks block api.openalex.org. <button class="linkbtn" id="retryLive" style="margin:0">Try again</button>`;
   }
   const names = new Map(KNOWN.map(k => [k.id, k.name]));
