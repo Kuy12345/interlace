@@ -441,7 +441,13 @@ const effYFrom = s => s.yFrom != null ? s.yFrom : s.mode === 'sup' ? (S.src && S
 
 const Live = {
   mode: 'live', PER: 100,
-  async available() { try { await getJSON(API + '/works?per_page=1&select=id', 6000); return true; } catch { return false; } },
+  async available() {
+    for (const ms of [10000, 15000]) { // retry once: slow campus networks often fail the first handshake
+      try { await getJSON(API + '/works?per_page=1&select=id', ms); this.lastError = null; return true; }
+      catch (e) { this.lastError = e.name === 'AbortError' ? 'the request timed out' : /HTTP/.test(e.message) ? 'it replied with ' + e.message : 'your browser or network blocked the request'; }
+    }
+    return false;
+  },
   async suggest(q) {
     const [inst, tops] = await Promise.all([
       getJSON(API + '/autocomplete/institutions?q=' + encodeURIComponent(q), 8000).catch(() => ({results: []})),
@@ -1221,6 +1227,14 @@ function openSaved() {
       <button class="btn" data-unsave="${esc(x.id)}">Remove</button></div>`).join('')}</div>` : '<div class="sec"><p>Open a researcher and press Save to keep them here with their contact details.</p></div>'}`);
 }
 $('#savedBtn').addEventListener('click', openSaved);
+$('#sampleNote').addEventListener('click', async e => {
+  if (e.target.id !== 'retryLive') return;
+  e.target.textContent = 'Connecting…'; e.target.disabled = true;
+  if (await Live.available()) {
+    S.src = Live; $('#src').dataset.mode = 'live'; $('#srcText').innerHTML = 'Live<span class="long"> data</span>';
+    $('#sampleNote').hidden = true; toast('Connected to live data'); run();
+  } else { e.target.textContent = 'Still blocked. Try again'; e.target.disabled = false; }
+});
 
 /* ---------- background: a waterfall of papers in brick bond ---------- */
 const Bg = (() => {
@@ -1320,7 +1334,10 @@ const Bg = (() => {
   $('#srcText').innerHTML = S.src.mode === 'live' ? 'Live<span class="long"> data</span>' : 'Sample<span class="long"> data</span>';
   if (S.src.mode === 'sample') {
     const n = $('#sampleNote'); n.hidden = false;
-    n.innerHTML = `<b>This preview uses saved data.</b> It can’t reach the live paper database, so it searches ${fmt(Sample.d.works.length)} highly cited papers from 8 universities. Emails, groups, industry ties, abstracts and current affiliations only appear in the live version.`;
+    const preview = /claude\.ai|claudeusercontent|anthropic/.test(location.hostname) || location.protocol === 'file:';
+    n.innerHTML = preview
+      ? `<b>This preview uses saved data.</b> It can’t reach the live paper database, so it searches ${fmt(Sample.d.works.length)} highly cited papers from 8 universities. Open the published site to search every university with emails, groups and industry ties.`
+      : `<b>Couldn’t reach the live paper database</b> (${esc(Live.lastError || 'no response')}), so you’re seeing saved sample data. Ad-blockers, VPNs and some campus networks block api.openalex.org. <button class="linkbtn" id="retryLive" style="margin:0">Try again</button>`;
   }
   const names = new Map(KNOWN.map(k => [k.id, k.name]));
   let ids = fromHash;
